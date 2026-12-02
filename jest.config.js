@@ -1,6 +1,15 @@
+const preset = require('jest-expo/jest-preset')
+
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
+  // jest-expo's list, with decode-uri-component added to its allow-list: the 0.5.1 override
+  // (pnpm-workspace.yaml) is ESM-only and is reached through expo-router > query-string.
+  transformIgnorePatterns: preset.transformIgnorePatterns.map((pattern) =>
+    pattern.startsWith('/node_modules/(?!(.pnpm|')
+      ? pattern.replace(/\)\)$/, '|decode-uri-component))')
+      : pattern,
+  ),
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
