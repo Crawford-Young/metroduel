@@ -30,6 +30,8 @@ Ads are fully env-gated. No configured ad unit IDs (`EXPO_PUBLIC_ADMOB_*` empty)
 - TypeScript strict; no `any` (`@typescript-eslint/no-explicit-any` is an error); interfaces over type aliases; explicit return types on exported functions; named constants over magic numbers.
 - Jest coverage is enforced at 100% (branches/functions/lines/statements) scoped to `src/lib/**` and `src/hooks/**`.
 - Conventional Commits (commitlint + husky). Co-Authored-By trailer on every commit.
+- Theme: dark-first, light supported. Semantic colour tokens live in `src/theme/colors.json` (a light `DEFAULT` and a `dark` shade each), fed into `tailwind.config.js`; pair them as `bg-x dark:bg-x-dark`. The primitives in `src/components/ui/` (`AppText`, `Button`, `Choice`, `Screen`) hold the pairings, so screens rarely spell colours out.
+- Screens never import native-backed hooks (`useTempoPlayback`) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
 
 ## Setup and CI
 

@@ -15,14 +15,7 @@ module.exports = {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
   },
-  collectCoverageFrom: [
-    'src/lib/**/*.{ts,tsx}',
-    'src/hooks/**/*.{ts,tsx}',
-    // Expo template theming hooks — presentation infra, not game logic.
-    // Removed when the UI is rebuilt; drop these exclusions then.
-    '!src/hooks/use-color-scheme*.ts',
-    '!src/hooks/use-theme.ts',
-  ],
+  collectCoverageFrom: ['src/lib/**/*.{ts,tsx}', 'src/hooks/**/*.{ts,tsx}'],
   coverageThreshold: {
     global: {
       branches: 100,
