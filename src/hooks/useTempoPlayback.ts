@@ -15,18 +15,24 @@ export interface TempoPlayback {
 export function useTempoPlayback(): TempoPlayback {
   const contextRef = useRef<AudioContext | null>(null)
 
-  // Divergence: a native context holds an audio driver and the iOS session
-  // until close(), and is never garbage-collected, so close it on unmount.
+  // Divergence: a native context keeps its audio driver until close() and is
+  // never garbage-collected. Closing it does not release the iOS session, so
+  // deactivate that too, letting other apps' audio resume.
   useEffect(
     () => () => {
-      contextRef.current?.close().catch(() => undefined)
+      const ctx = contextRef.current
+      contextRef.current = null
+      ctx
+        ?.close()
+        .then(() => AudioManager.setAudioSessionActivity(false))
+        .catch(() => undefined)
     },
     [],
   )
 
   const play = useCallback((bpm: number, beats: number) => {
-    // Divergence: a context closed by the cleanup (unmount, or an effect
-    // re-run such as a hidden <Activity>) is replaced, never reused.
+    // Divergence: never reuse a closed context (also guards a ref that
+    // outlived its cleanup).
     if (!contextRef.current || contextRef.current.state === 'closed') {
       AudioManager.setSystemOptions({ ios: CLICK_AUDIO_SESSION })
       contextRef.current = new AudioContext()

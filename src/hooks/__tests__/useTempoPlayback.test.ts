@@ -12,7 +12,10 @@ import { CLICK_AUDIO_SESSION } from '@/lib/audio/session'
 // module is mocked here instead of stubbing the DOM global.
 jest.mock('react-native-audio-api', () => ({
   AudioContext: jest.fn(),
-  AudioManager: { setSystemOptions: jest.fn() },
+  AudioManager: {
+    setSystemOptions: jest.fn(),
+    setAudioSessionActivity: jest.fn().mockResolvedValue(undefined),
+  },
 }))
 
 let mockCurrentTime = 0
@@ -53,6 +56,8 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers()
   jest.mocked(AudioContext).mockReset()
+  jest.mocked(AudioManager.setSystemOptions).mockClear()
+  jest.mocked(AudioManager.setAudioSessionActivity).mockClear()
 })
 
 describe('useTempoPlayback', () => {
@@ -107,6 +112,10 @@ describe('useTempoPlayback', () => {
     expect(AudioManager.setSystemOptions).toHaveBeenCalledWith({
       ios: CLICK_AUDIO_SESSION,
     })
+    const configured = jest.mocked(AudioManager.setSystemOptions).mock
+      .invocationCallOrder[0]
+    const opened = jest.mocked(AudioContext).mock.invocationCallOrder[0]
+    expect(configured).toBeLessThan(opened)
   })
 
   it('replaces a closed context instead of reusing it', async () => {
@@ -129,6 +138,20 @@ describe('useTempoPlayback', () => {
     await act(() => result.current.play(90, 1))
     await act(() => unmount())
     expect(mockCtx.close).toHaveBeenCalledTimes(1)
+    // close() rejected, so the session is left alone.
+    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+  })
+
+  it('releases the audio session once the context has closed', async () => {
+    const { result, unmount } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(120, 1))
+    await act(() => unmount())
+    expect(mockCtx.close).toHaveBeenCalledTimes(1)
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledWith(false)
+    expect(mockCtx.close.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(AudioManager.setAudioSessionActivity).mock
+        .invocationCallOrder[0],
+    )
   })
 
   it('does nothing on unmount if it never played', async () => {
