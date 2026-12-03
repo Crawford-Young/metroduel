@@ -10,6 +10,10 @@ export interface MatchRecord {
   /** Player 1 is always the phone's owner in solo play. */
   readonly winner: PlayerIndex
   readonly rounds: number
+  /** HP player 1 took off player 2 over the match. */
+  readonly damageDealt: number
+  /** HP player 2 took off player 1 over the match. */
+  readonly damageTaken: number
   /** Unix ms when the match ended. */
   readonly endedAt: number
 }
@@ -31,7 +35,7 @@ export interface MetaStats {
 
 export const RECENT_MATCHES_LIMIT = 20
 
-const EMPTY_TIER: TierStats = { wins: 0, losses: 0 }
+const emptyTier = (): TierStats => ({ wins: 0, losses: 0 })
 
 export function emptyStats(): MetaStats {
   return {
@@ -40,10 +44,10 @@ export function emptyStats(): MetaStats {
     soloStreak: 0,
     bestSoloStreak: 0,
     tiers: {
-      rookie: EMPTY_TIER,
-      regular: EMPTY_TIER,
-      pro: EMPTY_TIER,
-      maestro: EMPTY_TIER,
+      rookie: emptyTier(),
+      regular: emptyTier(),
+      pro: emptyTier(),
+      maestro: emptyTier(),
     },
     recent: [],
   }
@@ -75,7 +79,10 @@ export function recordMatch(stats: MetaStats, match: MatchRecord): MetaStats {
   }
 }
 
-/** A tier unlocks once the tier below it has been beaten. Rookie is always open. */
+/**
+ * A tier unlocks once the tier below it has been beaten. Rookie is always open.
+ * Unlocks derive from tier wins, so resetting stats re-locks the ladder.
+ */
 export function isTierUnlocked(stats: MetaStats, tier: AiTier): boolean {
   const index = AI_TIERS.indexOf(tier)
   return index === 0 || stats.tiers[AI_TIERS[index - 1]].wins > 0

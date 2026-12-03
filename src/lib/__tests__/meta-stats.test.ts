@@ -11,6 +11,8 @@ const match = (overrides: Partial<MatchRecord> = {}): MatchRecord => ({
   opponent: 'rookie',
   winner: 0,
   rounds: 3,
+  damageDealt: 160,
+  damageTaken: 40,
   endedAt: 1000,
   ...overrides,
 })
@@ -44,6 +46,16 @@ describe('recordMatch', () => {
     expect(stats.tiers).toEqual(before.tiers)
   })
 
+  it('keeps the full record, damage included, in recent', () => {
+    const record = match({ damageDealt: 77, damageTaken: 12 })
+    expect(recordMatch(emptyStats(), record).recent).toEqual([record])
+  })
+
+  it('gives every tier its own empty tally', () => {
+    const { tiers } = emptyStats()
+    expect(tiers.rookie).not.toBe(tiers.regular)
+  })
+
   it('keeps the newest matches first, capped', () => {
     let stats = emptyStats()
     for (let i = 0; i < RECENT_MATCHES_LIMIT + 5; i++) {
@@ -66,6 +78,16 @@ describe('isTierUnlocked', () => {
     expect(isTierUnlocked(stats, 'rookie')).toBe(true)
     expect(isTierUnlocked(stats, 'regular')).toBe(false)
     expect(isTierUnlocked(stats, 'maestro')).toBe(false)
+  })
+
+  it('needs a win against the tier directly below, not just any wins', () => {
+    let stats = recordMatch(emptyStats(), match())
+    stats = recordMatch(stats, match())
+    expect(isTierUnlocked(stats, 'pro')).toBe(false)
+
+    const skipped = recordMatch(emptyStats(), match({ opponent: 'regular' }))
+    expect(isTierUnlocked(skipped, 'pro')).toBe(true)
+    expect(isTierUnlocked(skipped, 'regular')).toBe(false)
   })
 
   it('opens the next tier after a win, not after a loss', () => {

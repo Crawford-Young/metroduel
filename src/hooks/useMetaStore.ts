@@ -32,13 +32,37 @@ export interface MetaState {
   readonly resetStats: () => void
 }
 
+export type PersistedMeta = Pick<MetaState, 'stats' | 'settings'>
+
 export type MetaStore = UseBoundStore<
-  Mutate<StoreApi<MetaState>, [['zustand/persist', unknown]]>
+  Mutate<StoreApi<MetaState>, [['zustand/persist', PersistedMeta]]>
 >
+
+/**
+ * Lays persisted data over today's defaults one level deep, so a settings key
+ * or AI tier added in a later release gets its default instead of vanishing,
+ * and a partial or malformed blob can't leave stats.tiers undefined.
+ */
+export function mergePersisted(
+  persisted: unknown,
+  current: MetaState,
+): MetaState {
+  const saved = (persisted ?? {}) as Partial<PersistedMeta>
+  const savedStats = saved.stats ?? current.stats
+  return {
+    ...current,
+    settings: { ...current.settings, ...saved.settings },
+    stats: {
+      ...current.stats,
+      ...savedStats,
+      tiers: { ...current.stats.tiers, ...savedStats.tiers },
+    },
+  }
+}
 
 export function createMetaStore(storage: StateStorage): MetaStore {
   return create<MetaState>()(
-    persist(
+    persist<MetaState, [], [], PersistedMeta>(
       (set) => ({
         stats: emptyStats(),
         settings: DEFAULT_SETTINGS,
@@ -52,10 +76,11 @@ export function createMetaStore(storage: StateStorage): MetaStore {
         name: META_STORE_KEY,
         version: META_SCHEMA_VERSION,
         storage: createJSONStorage(() => storage),
-        partialize: (state) => ({
+        partialize: (state): PersistedMeta => ({
           stats: state.stats,
           settings: state.settings,
         }),
+        merge: mergePersisted,
       },
     ),
   )
