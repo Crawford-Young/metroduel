@@ -1,0 +1,14 @@
+# A solo match against the Rookie AI lands in stats as a win or a loss.
+appId: ${APP_ID}
+name: Solo match
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'MetroDuel'
+- runFlow: subflows/play-solo.yaml
+- tapOn:
+    id: menu-stats
+- assertVisible: 'Matches played: 1'
+- assertVisible:
+    id: recent-match
+- assertVisible: '(Win|Loss) vs Rookie AI'

@@ -6,20 +6,39 @@ import HomeScreen from '@/app/index'
 // renderRouter switches to fake timers.
 afterEach(() => jest.useRealTimers())
 
+// expo-router 57 types renderRouter as sync, but under RNTL 14 it wraps an
+// async render (and its toHavePathname matcher can't see the result), so
+// await it and assert on the rendered route instead.
+async function renderHome(): Promise<void> {
+  await renderRouter({
+    index: HomeScreen,
+    // Stand-ins: the real routes need native modules and app singletons.
+    match: () => <Text>match route</Text>,
+    stats: () => <Text>stats route</Text>,
+    settings: () => <Text>settings route</Text>,
+  })
+}
+
 describe('home route', () => {
-  it('Play opens the match route', async () => {
-    // expo-router 57 types this as sync, but under RNTL 14 it wraps an async
-    // render (and its toHavePathname matcher can't see the result), so await
-    // it and assert on the rendered route instead.
-    await renderRouter({
-      index: HomeScreen,
-      // Stand-in: the real match route needs the native audio module.
-      match: () => <Text>match route</Text>,
-    })
-    expect(screen.queryByText('match route')).toBeNull()
+  it('shows the title and the three ways in', async () => {
+    await renderHome()
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Play' }))
+    expect(screen.getByRole('header', { name: 'MetroDuel' })).toBeOnTheScreen()
+    for (const name of ['Play', 'Stats', 'Settings']) {
+      expect(screen.getByRole('link', { name })).toBeOnTheScreen()
+    }
+  })
 
-    expect(screen.getByText('match route')).toBeOnTheScreen()
+  it.each([
+    ['Play', 'match route'],
+    ['Stats', 'stats route'],
+    ['Settings', 'settings route'],
+  ])('%s opens its route', async (name, route) => {
+    await renderHome()
+    expect(screen.queryByText(route)).toBeNull()
+
+    await fireEvent.press(screen.getByRole('link', { name }))
+
+    expect(screen.getByText(route)).toBeOnTheScreen()
   })
 })

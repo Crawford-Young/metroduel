@@ -2,8 +2,8 @@ import { router } from 'expo-router'
 
 import { MatchScreen } from '@/components/match/match-screen'
 import { Screen } from '@/components/ui/screen'
+import { useMatchPlayback } from '@/hooks/useMatchPlayback'
 import { useMetaStore } from '@/hooks/useMetaStore'
-import { useTempoPlayback } from '@/hooks/useTempoPlayback'
 import { appAds } from '@/lib/ads/app-ads'
 
 export default function MatchRoute(): React.JSX.Element {
@@ -16,7 +16,7 @@ export default function MatchRoute(): React.JSX.Element {
         onExit={() => router.dismissTo('/')}
         onRecord={recordMatch}
         ads={appAds}
-        useTempoPlaybackImpl={useTempoPlayback}
+        useTempoPlaybackImpl={useMatchPlayback}
       />
     </Screen>
   )

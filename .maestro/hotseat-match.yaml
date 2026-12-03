@@ -1,0 +1,14 @@
+# A hot-seat match lands in stats under hot-seat, not on the AI ladder.
+appId: ${APP_ID}
+name: Hot-seat match
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'MetroDuel'
+- runFlow: subflows/play-hotseat.yaml
+- tapOn:
+    id: menu-stats
+- assertVisible: 'Matches played: 1'
+- assertVisible: 'Hot-seat matches: 1'
+- assertVisible: 'Hot-seat · P[12] won'
+- assertVisible: 'Rookie: 0 wins, 0 losses'

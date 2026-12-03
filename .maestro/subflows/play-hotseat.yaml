@@ -1,0 +1,50 @@
+# From the menu: one guess-mode hot-seat match, then back to the menu.
+# P1 submits the default guess and P2 raises it by 10 first, so the answers
+# differ and rounds deal damage. Button labels render uppercase, hence the
+# case-insensitive patterns.
+appId: ${APP_ID}
+---
+- tapOn:
+    id: menu-play
+- tapOn: 'Guess the BPM.*'
+- tapOn: 'Hot-seat.*'
+- tapOn: '(?i)start match'
+- repeat:
+    times: 200 # a cap, not a target: a match ends well before this
+    while:
+      notVisible: '(?i)match over'
+    commands:
+      - runFlow:
+          when:
+            visible: "P1's turn"
+          commands:
+            # Ready ignores presses for its arming delay: retry until it moves.
+            - tapOn:
+                text: '(?i)ready'
+                retryTapIfNoChange: true
+            - tapOn: '(?i)submit'
+      - runFlow:
+          when:
+            visible: "P2's turn"
+          commands:
+            - tapOn:
+                text: '(?i)ready'
+                retryTapIfNoChange: true
+            - tapOn: 'Raise by 10'
+            - tapOn: '(?i)submit'
+      - runFlow:
+          when:
+            visible: '(?i)next round'
+          commands:
+            - tapOn:
+                text: '(?i)next round'
+                retryTapIfNoChange: true
+      # Paces the loop between screens.
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible: '(?i)match over' # fails loudly if the cap ran out first
+- tapOn:
+    text: '(?i)exit'
+    retryTapIfNoChange: true
+- assertVisible:
+    id: menu-play

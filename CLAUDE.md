@@ -26,6 +26,13 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - Ads: one app-level instance (`appAds` in `src/lib/ads/app-ads.ts`), started from the root layout and passed to `MatchScreen` as a prop (tests pass a fake). Second Wind is offered only when the controller's `canShowAds()` says an ad can really play (consent given and the SDK started); the controller is the only holder of consent and SDK state. The post-match interstitial plays on every `INTERSTITIAL_EVERY_N_MATCHES`th exit from the victory screen, and navigation waits for it behind a visible "Loading ad…". A shown ad that never closes is abandoned after `AD_MAX_SHOW_MS` (not shown, no reward).
 - Stray taps: every match screen renders through `MatchStage`, a top-aligned body plus a bottom action area. The tap pad lives in the body; every follow-up button (handoff Ready, Next round, the victory actions) lives in the action area, so a tap where the pad was can't land on one. As a backstop those buttons are `disabled` for `ARMING_DELAY_MS` (`useArmed`); `Button`'s `dimmed={false}` keeps that from flashing. Disable rather than drop `onPress`: Pressability reads `onPress` on release, so a press that started disarmed would still fire.
 
+## App shell
+
+- The stack has no header: sub-pages draw `PageHeader` (Back + title), and Back is `router.dismissTo('/')` so a deep link still lands on the menu.
+- `settings.sound` reaches playback at the route: `match.tsx` passes `useMatchPlayback` (`withSoundGate` over `useTempoPlayback`), so the match components stay unaware of settings. `settings.haptics` is stored and toggled, but nothing reads it yet (expo-haptics is not installed).
+- `AppAds` exposes no consent getter, so the settings screen calls `ads.start()` on mount for the snapshot that decides the Privacy options row (it shares the launch call while that is in flight).
+- Maestro flows (`.maestro/`) take the bundle identifier as `APP_ID` and run with ads off. Button labels render uppercase, so flows match them with `(?i)` patterns or `testID`s.
+
 ## Native-module note
 
 `react-native-mmkv`, `react-native-audio-api`, and `react-native-google-mobile-ads` are native modules. **Expo Go cannot run them** — all device QA uses an EAS dev build (`eas build --profile development`) or a local prebuild. Unit tests mock these modules: `jest.setup.ts` stubs the `react-native-nitro-modules` bridge, and `react-native-mmkv` then serves its own in-memory mock under Jest.
