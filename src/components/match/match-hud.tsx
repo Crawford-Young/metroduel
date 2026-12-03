@@ -36,10 +36,15 @@ function PlayerCard({
     <View
       testID={`hud-player-${index}`}
       accessibilityState={{ selected: active }}
-      className={`flex-1 flex-row items-end gap-2 rounded-xl border-2 px-3 py-2 ${ring}`}
+      className={`flex-1 gap-1.5 rounded-xl border-2 px-3 py-2 ${ring}`}
     >
+      <View className="flex-row items-baseline justify-between gap-2">
+        <AppText variant="heading" numberOfLines={1} className="shrink">
+          {name}
+        </AppText>
+        <MultiplierBadge player={name} multiplier={player.multiplier} />
+      </View>
       <HealthBar label={name} hp={player.hp} maxHp={STARTING_HP} />
-      <MultiplierBadge player={name} multiplier={player.multiplier} />
     </View>
   )
 }

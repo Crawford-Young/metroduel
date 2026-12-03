@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
 import { useArmed } from '@/hooks/useArmed'
+import { REVIVE_HP } from '@/lib/match/loop'
 
 export interface MatchRevealProps extends RoundSummaryProps {
   readonly onNext: () => void
@@ -35,6 +36,12 @@ export function MatchReveal({
             {`${names[result.winner]} wins the round`}
           </Text>
           <DamageLine result={result} />
+          {/* A defeat only reaches the reveal through a Second Wind. */}
+          {result.defeated ? (
+            <AppText variant="body" className="text-center">
+              {`Second Wind — back on ${REVIVE_HP} HP`}
+            </AppText>
+          ) : null}
         </View>
       )}
       <Button label="Next round" onPress={armed ? onNext : undefined} />

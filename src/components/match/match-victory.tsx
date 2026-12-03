@@ -65,10 +65,11 @@ export function MatchVictory({
       {secondWind ? (
         <View className="w-full items-center gap-3 rounded-xl border border-accent px-4 py-4 dark:border-accent-dark">
           <AppText variant="body" className="text-center">
-            {`Second Wind — watch an ad to come back with ${REVIVE_HP} HP.`}
+            {`Watch an ad to come back with ${REVIVE_HP} HP.`}
           </AppText>
           <Button
             label="Second Wind"
+            accessibilityHint={`Plays an ad, then you come back with ${REVIVE_HP} HP`}
             disabled={busy}
             onPress={whenArmed(secondWind.onAccept)}
           />

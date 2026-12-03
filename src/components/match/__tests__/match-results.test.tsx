@@ -63,6 +63,24 @@ describe('MatchReveal', () => {
     expect(screen.getByText('28 gap × 2 = 56 damage')).toBeOnTheScreen()
   })
 
+  it('says nothing about a Second Wind after an ordinary round', async () => {
+    await render(
+      <MatchReveal names={NAMES} result={P1_WINS} onNext={jest.fn()} />,
+    )
+    expect(screen.queryByText(/Second Wind/)).toBeNull()
+  })
+
+  it('explains a revive: the lost round, then back on the revive HP', async () => {
+    // A defeat only reaches the reveal through a Second Wind.
+    const lost: RoundResult = { ...P1_WINS, winner: 1, defeated: true }
+    await render(<MatchReveal names={NAMES} result={lost} onNext={jest.fn()} />)
+
+    expect(screen.getByText('P2 wins the round')).toBeOnTheScreen()
+    expect(
+      screen.getByText(`Second Wind — back on ${REVIVE_HP} HP`),
+    ).toBeOnTheScreen()
+  })
+
   it('calls a tie with no damage', async () => {
     await render(<MatchReveal names={NAMES} result={TIE} onNext={jest.fn()} />)
 
@@ -168,9 +186,7 @@ describe('MatchVictory', () => {
     })
 
     expect(
-      screen.getByText(
-        `Second Wind — watch an ad to come back with ${REVIVE_HP} HP.`,
-      ),
+      screen.getByText(`Watch an ad to come back with ${REVIVE_HP} HP.`),
     ).toBeOnTheScreen()
     await fireEvent.press(button('Second Wind'))
     expect(onAccept).not.toHaveBeenCalled()
