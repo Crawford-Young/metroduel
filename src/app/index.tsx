@@ -20,14 +20,20 @@ export default function HomeScreen(): React.JSX.Element {
         </View>
         <View className="items-center gap-4">
           <Link href="/match" asChild>
-            <Button label="Play" className={MENU_BUTTON} />
+            <Button label="Play" testID="menu-play" className={MENU_BUTTON} />
           </Link>
           <Link href="/stats" asChild>
-            <Button label="Stats" variant="outline" className={MENU_BUTTON} />
+            <Button
+              label="Stats"
+              testID="menu-stats"
+              variant="outline"
+              className={MENU_BUTTON}
+            />
           </Link>
           <Link href="/settings" asChild>
             <Button
               label="Settings"
+              testID="menu-settings"
               variant="outline"
               className={MENU_BUTTON}
             />

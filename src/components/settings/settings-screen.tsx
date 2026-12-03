@@ -72,12 +72,14 @@ export function SettingsScreen({
           </AppText>
           <ToggleRow
             label="Sound"
+            testID="settings-sound"
             hint="Metronome clicks. Guess mode needs sound to hear the tempo."
             value={settings.sound}
             onChange={(sound) => onChangeSettings({ sound })}
           />
           <ToggleRow
             label="Haptics"
+            testID="settings-haptics"
             hint="Vibration feedback."
             value={settings.haptics}
             onChange={(haptics) => onChangeSettings({ haptics })}
@@ -156,11 +158,14 @@ export function SettingsScreen({
 
 function ToggleRow({
   label,
+  testID,
   hint,
   value,
   onChange,
 }: {
   readonly label: string
+  /** For Maestro: the heading and the switch share the label text. */
+  readonly testID: string
   readonly hint: string
   readonly value: boolean
   readonly onChange: (value: boolean) => void
@@ -176,6 +181,7 @@ function ToggleRow({
         <AppText variant="muted">{hint}</AppText>
       </View>
       <Switch
+        testID={testID}
         accessibilityLabel={label}
         accessibilityHint={hint}
         value={value}

@@ -17,6 +17,7 @@ export function PageHeader({
     <View className="w-full flex-row items-center gap-4 px-6 pb-2 pt-4">
       <Button
         label="Back"
+        testID="page-back"
         variant="outline"
         className="px-4 py-2"
         onPress={onBack}

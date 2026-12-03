@@ -1,0 +1,30 @@
+# A finished match and a settings change survive a relaunch (MMKV on disk).
+appId: ${APP_ID}
+name: Persistence across relaunch
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/play-solo.yaml
+- tapOn:
+    id: menu-settings
+- tapOn:
+    id: settings-sound
+- assertVisible:
+    id: settings-sound
+    checked: false
+- tapOn:
+    id: page-back
+- stopApp
+- launchApp:
+    clearState: false
+- tapOn:
+    id: menu-stats
+- assertVisible: 'Matches played: 1'
+- assertVisible: '(Win|Loss) vs Rookie AI'
+- tapOn:
+    id: page-back
+- tapOn:
+    id: menu-settings
+- assertVisible:
+    id: settings-sound
+    checked: false
