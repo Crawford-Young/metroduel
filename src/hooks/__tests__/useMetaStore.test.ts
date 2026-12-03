@@ -71,6 +71,18 @@ describe('createMetaStore', () => {
     expect(store.getState().settings).toEqual({ sound: false, haptics: true })
   })
 
+  it('ignores a settings patch entry that is explicitly undefined (#33)', async () => {
+    const storage = memoryStorage()
+    const store = createMetaStore(storage)
+    store.getState().updateSettings({ sound: undefined, haptics: false })
+
+    expect(store.getState().settings).toEqual({ sound: true, haptics: false })
+    // The session and a relaunch agree: no setting flips back on rehydrate.
+    const relaunched = createMetaStore(storage)
+    await relaunched.persist.rehydrate()
+    expect(relaunched.getState().settings).toEqual(store.getState().settings)
+  })
+
   it('persists only data, versioned, and rehydrates it into a new store', async () => {
     const storage = memoryStorage()
     const first = createMetaStore(storage)

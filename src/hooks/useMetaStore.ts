@@ -24,6 +24,17 @@ export interface MetaSettings {
 
 export const DEFAULT_SETTINGS: MetaSettings = { sound: true, haptics: true }
 
+/**
+ * Drops entries whose value is undefined. Partial<> still types
+ * `{ sound: undefined }` as valid, and spreading it would clear the setting
+ * for the session while a relaunch restores it (#33).
+ */
+function definedSettings(patch: Partial<MetaSettings>): Partial<MetaSettings> {
+  return Object.fromEntries(
+    Object.entries(patch).filter(([, value]) => value !== undefined),
+  )
+}
+
 export interface MetaState {
   readonly stats: MetaStats
   readonly settings: MetaSettings
@@ -69,7 +80,9 @@ export function createMetaStore(storage: StateStorage): MetaStore {
         recordMatch: (match) =>
           set((state) => ({ stats: recordMatch(state.stats, match) })),
         updateSettings: (patch) =>
-          set((state) => ({ settings: { ...state.settings, ...patch } })),
+          set((state) => ({
+            settings: { ...state.settings, ...definedSettings(patch) },
+          })),
         resetStats: () => set({ stats: emptyStats() }),
       }),
       {
