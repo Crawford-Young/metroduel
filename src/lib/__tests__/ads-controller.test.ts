@@ -120,7 +120,8 @@ describe('canShowAds', () => {
       }),
     })
     const ads = createAdsController(ON, async () => sdk)
-    expect(await ads.start()).toEqual(ALLOWED)
+    // Ads are off until init succeeds, so the snapshot must not promise them.
+    expect(await ads.start()).toEqual({ ...ALLOWED, canRequestAds: false })
     expect(ads.canShowAds()).toBe(false)
   })
 
@@ -172,7 +173,7 @@ describe('consent', () => {
       }),
     })
     const ads = createAdsController(ON, async () => sdk)
-    expect(await ads.start()).toEqual(ALLOWED)
+    expect(await ads.start()).toEqual({ ...ALLOWED, canRequestAds: false })
     // Consent was given but the SDK never started, so no ad is attempted.
     expect(await ads.showRewarded()).toBe(false)
     expect(sdk.createRewarded).not.toHaveBeenCalled()
@@ -219,7 +220,8 @@ describe('consent', () => {
       .mockResolvedValue(sdk)
     const ads = createAdsController(ON, loadSdk)
     expect(await ads.start()).toEqual(NO_CONSENT)
-    expect(await ads.start()).toEqual(ALLOWED) // init failed: consent known, no ads yet
+    // init failed: consent known, but the snapshot reports ads unavailable
+    expect(await ads.start()).toEqual({ ...ALLOWED, canRequestAds: false })
     expect(await ads.showInterstitial()).toBe(false)
     await ads.start()
     expect(sdk.initialize).toHaveBeenCalledTimes(2)
@@ -228,6 +230,58 @@ describe('consent', () => {
     sdk.ads[0].emit('loaded')
     sdk.ads[0].emit('closed')
     expect(await shown).toBe(true)
+  })
+
+  it('reports ads unavailable from settings too while init has failed', async () => {
+    const sdk = fakeSdk({
+      gatherConsent: jest.fn(async () => DENIED),
+      initialize: jest.fn(async () => {
+        throw new Error('init failed')
+      }),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    await ads.start()
+    expect(await ads.openPrivacyOptions()).toEqual({
+      ...ALLOWED,
+      canRequestAds: false,
+    })
+    expect(ads.canShowAds()).toBe(false)
+  })
+
+  it('lets the latest user action win over a slower earlier consent flow', async () => {
+    let finishGather: (snapshot: ConsentSnapshot) => void = () => undefined
+    const sdk = fakeSdk({
+      gatherConsent: jest.fn(
+        () =>
+          new Promise<ConsentSnapshot>((resolve) => (finishGather = resolve)),
+      ),
+      showPrivacyOptions: jest.fn(async () => DENIED),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    const started = ads.start()
+    await flush()
+    // The user revokes in the privacy form while launch consent is pending.
+    expect(await ads.openPrivacyOptions()).toEqual(DENIED)
+    finishGather(ALLOWED)
+    expect(await started).toEqual(DENIED)
+    expect(ads.canShowAds()).toBe(false)
+    expect(sdk.initialize).not.toHaveBeenCalled()
+  })
+
+  it('lets a later start() win over a slower earlier privacy form', async () => {
+    let finishForm: (snapshot: ConsentSnapshot) => void = () => undefined
+    const sdk = fakeSdk({
+      showPrivacyOptions: jest.fn(
+        () => new Promise<ConsentSnapshot>((resolve) => (finishForm = resolve)),
+      ),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    const form = ads.openPrivacyOptions()
+    await flush()
+    await ads.start()
+    finishForm(DENIED)
+    expect(await form).toEqual(ALLOWED)
+    expect(ads.canShowAds()).toBe(true)
   })
 
   it('shows nothing before start() has run', async () => {
