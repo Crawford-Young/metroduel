@@ -10,6 +10,7 @@ module.exports = {
       ? pattern.replace(/\)\)$/, '|decode-uri-component))')
       : pattern,
   ),
+  setupFiles: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
