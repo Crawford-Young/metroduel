@@ -13,9 +13,10 @@ function makeMockCtx() {
     get currentTime() {
       return mockCurrentTime
     },
-    state: 'running' as string,
+    state: 'running' as 'running' | 'suspended' | 'closed',
     destination: {},
     resume: jest.fn().mockResolvedValue(undefined),
+    close: jest.fn().mockResolvedValue(undefined),
     createOscillator: jest.fn(() => ({
       frequency: { value: 0 },
       connect: jest.fn(),
@@ -66,5 +67,35 @@ describe('useTempoPlayback', () => {
     const calls = jest.mocked(AudioContext).mock.calls.length
     await act(() => result.current.play(100, 4))
     expect(jest.mocked(AudioContext).mock.calls.length).toBe(calls)
+  })
+
+  // MetroDuel additions: the web suite only counted oscillators.
+  it('spaces clicks one beat apart from now, accenting only the first', async () => {
+    mockCurrentTime = 2
+    const { result } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(120, 3))
+    const oscillators = mockCtx.createOscillator.mock.results.map(
+      (r) => r.value,
+    )
+    expect(oscillators.map((o) => o.start.mock.calls[0][0])).toEqual([
+      2, 2.5, 3,
+    ])
+    expect(oscillators.map((o) => o.frequency.value)).toEqual([1200, 800, 800])
+  })
+
+  it('closes the context on unmount and tolerates close/resume failures', async () => {
+    mockCtx.state = 'suspended'
+    mockCtx.resume.mockRejectedValueOnce(new Error('driver failed'))
+    mockCtx.close.mockRejectedValueOnce(new Error('already closed'))
+    const { result, unmount } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(90, 1))
+    await act(() => unmount())
+    expect(mockCtx.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing on unmount if it never played', async () => {
+    const { unmount } = await renderHook(() => useTempoPlayback())
+    await act(() => unmount())
+    expect(AudioContext).not.toHaveBeenCalled()
   })
 })

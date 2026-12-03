@@ -12,8 +12,9 @@ module.exports = {
   ),
   setupFiles: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: {
-    '^@/(.*)$': '<rootDir>/src/$1',
+    // Most specific first: Jest uses the first pattern that matches.
     '^@/assets/(.*)$': '<rootDir>/assets/$1',
+    '^@/(.*)$': '<rootDir>/src/$1',
   },
   collectCoverageFrom: [
     'src/lib/**/*.{ts,tsx}',
