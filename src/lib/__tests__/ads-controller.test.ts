@@ -1,6 +1,7 @@
 import { resolveAdConfig, type AdsOn } from '@/lib/ads/config'
 import {
   AD_LOAD_TIMEOUT_MS,
+  AD_MAX_SHOW_MS,
   NO_CONSENT,
   createAdsController,
 } from '@/lib/ads/controller'
@@ -92,7 +93,43 @@ describe('ads off', () => {
     expect(await ads.openPrivacyOptions()).toEqual(NO_CONSENT)
     expect(await ads.showInterstitial()).toBe(false)
     expect(await ads.showRewarded()).toBe(false)
+    expect(ads.canShowAds()).toBe(false)
     expect(loadSdk).not.toHaveBeenCalled()
+  })
+})
+
+describe('canShowAds', () => {
+  it('is false until consent is gathered and the SDK has started', async () => {
+    const ads = createAdsController(ON, async () => fakeSdk())
+    expect(ads.canShowAds()).toBe(false)
+    await ads.start()
+    expect(ads.canShowAds()).toBe(true)
+  })
+
+  it('is false when consent is refused', async () => {
+    const sdk = fakeSdk({ gatherConsent: jest.fn(async () => DENIED) })
+    const ads = createAdsController(ON, async () => sdk)
+    await ads.start()
+    expect(ads.canShowAds()).toBe(false)
+  })
+
+  it('is false when consent was given but the SDK failed to start', async () => {
+    const sdk = fakeSdk({
+      initialize: jest.fn(async () => {
+        throw new Error('init failed')
+      }),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    expect(await ads.start()).toEqual(ALLOWED)
+    expect(ads.canShowAds()).toBe(false)
+  })
+
+  it('is false once consent is withdrawn from settings', async () => {
+    const sdk = fakeSdk({ showPrivacyOptions: jest.fn(async () => DENIED) })
+    const ads = createAdsController(ON, async () => sdk)
+    await ads.start()
+    await ads.openPrivacyOptions()
+    expect(ads.canShowAds()).toBe(false)
   })
 })
 
@@ -339,6 +376,55 @@ describe('full-screen ads', () => {
     sdk.ads[0].emit('closed')
     expect(await result).toBe(true)
     expect(sdk.ads[0].destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('caps a shown ad at a generous maximum', () => {
+    expect(AD_MAX_SHOW_MS).toBeGreaterThanOrEqual(60_000)
+  })
+
+  it('gives up on an ad that never closes: no reward, ad destroyed', async () => {
+    jest.useFakeTimers()
+    const sdk = fakeSdk()
+    const ads = await started(sdk)
+    let settled = false
+    const result = ads.showRewarded().then((earned) => {
+      settled = true
+      return earned
+    })
+    await flush()
+    sdk.ads[0].emit('loaded')
+    sdk.ads[0].emit('earned')
+    jest.advanceTimersByTime(AD_MAX_SHOW_MS - 1)
+    await flush()
+    expect(settled).toBe(false)
+
+    jest.advanceTimersByTime(1)
+    expect(await result).toBe(false)
+    expect(sdk.ads[0].destroy).toHaveBeenCalledTimes(1)
+    expect(sdk.ads[0].listenerCount()).toBe(0)
+  })
+
+  it('reports a stuck interstitial as not shown', async () => {
+    jest.useFakeTimers()
+    const sdk = fakeSdk()
+    const ads = await started(sdk)
+    const result = ads.showInterstitial()
+    await flush()
+    sdk.ads[0].emit('loaded')
+    jest.advanceTimersByTime(AD_MAX_SHOW_MS)
+    expect(await result).toBe(false)
+  })
+
+  it('takes a custom maximum show time', async () => {
+    jest.useFakeTimers()
+    const sdk = fakeSdk()
+    const ads = createAdsController(ON, async () => sdk, AD_LOAD_TIMEOUT_MS, 50)
+    await ads.start()
+    const result = ads.showInterstitial()
+    await flush()
+    sdk.ads[0].emit('loaded')
+    jest.advanceTimersByTime(50)
+    expect(await result).toBe(false)
   })
 
   it('resolves false if creating the ad throws', async () => {

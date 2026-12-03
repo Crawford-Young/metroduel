@@ -32,9 +32,18 @@ function PlayerCard({
   const ring = active
     ? 'border-accent dark:border-accent-dark'
     : 'border-border dark:border-border-dark'
+  // One accessible element per player, so a screen reader hears whose turn
+  // it is along with the health (as a progressbar) and the multiplier.
+  const label = `${name} health, multiplier times ${player.multiplier}${
+    active ? ', their turn' : ''
+  }`
   return (
     <View
       testID={`hud-player-${index}`}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max: STARTING_HP, now: player.hp }}
       accessibilityState={{ selected: active }}
       className={`flex-1 gap-1.5 rounded-xl border-2 px-3 py-2 ${ring}`}
     >
@@ -42,9 +51,9 @@ function PlayerCard({
         <AppText variant="heading" numberOfLines={1} className="shrink">
           {name}
         </AppText>
-        <MultiplierBadge player={name} multiplier={player.multiplier} />
+        <MultiplierBadge multiplier={player.multiplier} />
       </View>
-      <HealthBar label={name} hp={player.hp} maxHp={STARTING_HP} />
+      <HealthBar hp={player.hp} maxHp={STARTING_HP} />
     </View>
   )
 }

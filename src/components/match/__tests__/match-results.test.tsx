@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+  within,
+} from '@testing-library/react-native'
+import { AccessibilityInfo } from 'react-native'
 
 import { MatchReveal } from '@/components/match/match-reveal'
 import { MatchVictory } from '@/components/match/match-victory'
@@ -40,8 +48,21 @@ const arm = (): Promise<void> =>
 const button = (name: string | RegExp): ReturnType<typeof screen.getByRole> =>
   screen.getByRole('button', { name })
 
+/** Every button sits in the bottom action area, none in the body. */
+function expectButtonsOnlyInActions(names: readonly string[]): void {
+  const body = screen.getByTestId('match-stage-body')
+  const actions = screen.getByTestId('match-actions')
+  expect(within(body).queryAllByRole('button')).toHaveLength(0)
+  for (const name of names) {
+    expect(within(actions).getByRole('button', { name })).toBeOnTheScreen()
+  }
+}
+
 beforeEach(() => jest.useFakeTimers())
-afterEach(() => jest.useRealTimers())
+afterEach(() => {
+  jest.restoreAllMocks()
+  jest.useRealTimers()
+})
 
 describe('MatchReveal', () => {
   it('shows the target, both answers and how far off each was', async () => {
@@ -89,18 +110,40 @@ describe('MatchReveal', () => {
     expect(screen.queryByText(/wins/)).toBeNull()
   })
 
-  it('ignores Next round until it has been on screen for the arming delay', async () => {
+  it('reports Next round disabled until it has been on screen for the arming delay', async () => {
     const onNext = jest.fn()
     await render(<MatchReveal names={NAMES} result={TIE} onNext={onNext} />)
 
+    expect(button('Next round')).toBeDisabled()
     await fireEvent.press(button('Next round'))
     await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
     await fireEvent.press(button('Next round'))
     expect(onNext).not.toHaveBeenCalled()
 
     await act(() => jest.advanceTimersByTime(1))
+    expect(button('Next round')).toBeEnabled()
     await fireEvent.press(button('Next round'))
     expect(onNext).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a press that began while Next round was disarmed, even if released after', async () => {
+    const onNext = jest.fn()
+    // Timer advances inside act, so the arming re-render lands mid-press.
+    const user = userEvent.setup({
+      advanceTimers: (ms) => act(() => jest.advanceTimersByTime(ms)),
+    })
+    await render(<MatchReveal names={NAMES} result={TIE} onNext={onNext} />)
+
+    // Finger down at once, lifted well after the button has armed.
+    await user.longPress(button('Next round'), {
+      duration: ARMING_DELAY_MS * 2,
+    })
+    expect(onNext).not.toHaveBeenCalled()
+  })
+
+  it('keeps Next round in the bottom action area, off the body', async () => {
+    await render(<MatchReveal names={NAMES} result={TIE} onNext={jest.fn()} />)
+    expectButtonsOnlyInActions(['Next round'])
   })
 })
 
@@ -116,7 +159,7 @@ describe('MatchVictory', () => {
         winner={0}
         rounds={3}
         result={P1_WINS}
-        busy={false}
+        pending="none"
         secondWind={null}
         onRematch={jest.fn()}
         onExit={jest.fn()}
@@ -148,6 +191,8 @@ describe('MatchVictory', () => {
     const onExit = jest.fn()
     await renderVictory({ onRematch, onExit })
 
+    expect(button('Rematch')).toBeDisabled()
+    expect(button('Exit')).toBeDisabled()
     await fireEvent.press(button('Rematch'))
     await fireEvent.press(button('Exit'))
     expect(onRematch).not.toHaveBeenCalled()
@@ -160,9 +205,9 @@ describe('MatchVictory', () => {
     expect(onExit).toHaveBeenCalledTimes(1)
   })
 
-  it('disables its buttons while an ad is busy', async () => {
+  it('disables its buttons and says so while an ad is loading', async () => {
     await renderVictory({
-      busy: true,
+      pending: 'ad',
       secondWind: { onAccept: jest.fn(), noReward: false },
     })
     await arm()
@@ -170,6 +215,30 @@ describe('MatchVictory', () => {
     for (const name of ['Rematch', 'Exit', 'Second Wind']) {
       expect(button(name)).toBeDisabled()
     }
+    expect(screen.getByText('Loading ad…')).toBeOnTheScreen()
+  })
+
+  it('disables its buttons, with no ad status, while leaving without an ad', async () => {
+    await renderVictory({ pending: 'leaving' })
+    await arm()
+
+    expect(button('Rematch')).toBeDisabled()
+    expect(button('Exit')).toBeDisabled()
+    expect(screen.queryByText('Loading ad…')).toBeNull()
+  })
+
+  it('shows no ad status when nothing is pending', async () => {
+    await renderVictory()
+    expect(screen.queryByText('Loading ad…')).toBeNull()
+  })
+
+  it('keeps every button in the bottom action area, off the body', async () => {
+    await renderVictory({
+      winner: 1,
+      result: defeat,
+      secondWind: { onAccept: jest.fn(), noReward: false },
+    })
+    expectButtonsOnlyInActions(['Second Wind', 'Rematch', 'Exit'])
   })
 
   it('offers no Second Wind unless one is passed in', async () => {
@@ -196,12 +265,32 @@ describe('MatchVictory', () => {
     expect(onAccept).toHaveBeenCalledTimes(1)
   })
 
-  it('says so when the ad ended without a reward', async () => {
+  it('says so, and announces it, when the ad ended without a reward', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined)
     await renderVictory({
       winner: 1,
       result: defeat,
-      secondWind: { onAccept: jest.fn(), noReward: true },
+      secondWind: { onAccept: jest.fn(), noReward: false },
     })
-    expect(screen.getByText(/No reward this time/)).toBeOnTheScreen()
+    expect(announce).not.toHaveBeenCalled()
+
+    await screen.rerender(
+      <MatchVictory
+        names={NAMES}
+        winner={1}
+        rounds={3}
+        result={defeat}
+        pending="none"
+        secondWind={{ onAccept: jest.fn(), noReward: true }}
+        onRematch={jest.fn()}
+        onExit={jest.fn()}
+      />,
+    )
+    const note = 'No reward this time — try again, or play on.'
+    expect(screen.getByText(note)).toBeOnTheScreen()
+    expect(announce).toHaveBeenCalledTimes(1)
+    expect(announce).toHaveBeenCalledWith(note)
   })
 })
