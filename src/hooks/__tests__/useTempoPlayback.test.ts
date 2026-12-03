@@ -1,11 +1,19 @@
 // ported from instrumenttuner@7156e04 (Vitest -> Jest)
 import { renderHook, act } from '@testing-library/react-native'
-import { AudioContext } from 'react-native-audio-api'
+import {
+  AudioContext,
+  AudioManager,
+  type ContextState,
+} from 'react-native-audio-api'
 import { useTempoPlayback } from '@/hooks/useTempoPlayback'
+import { CLICK_AUDIO_SESSION } from '@/lib/audio/session'
 
 // Divergence: the hook imports AudioContext from react-native-audio-api, so the
 // module is mocked here instead of stubbing the DOM global.
-jest.mock('react-native-audio-api', () => ({ AudioContext: jest.fn() }))
+jest.mock('react-native-audio-api', () => ({
+  AudioContext: jest.fn(),
+  AudioManager: { setSystemOptions: jest.fn() },
+}))
 
 let mockCurrentTime = 0
 function makeMockCtx() {
@@ -13,7 +21,7 @@ function makeMockCtx() {
     get currentTime() {
       return mockCurrentTime
     },
-    state: 'running' as 'running' | 'suspended' | 'closed',
+    state: 'running' as ContextState,
     destination: {},
     resume: jest.fn().mockResolvedValue(undefined),
     close: jest.fn().mockResolvedValue(undefined),
@@ -81,6 +89,36 @@ describe('useTempoPlayback', () => {
       2, 2.5, 3,
     ])
     expect(oscillators.map((o) => o.frequency.value)).toEqual([1200, 800, 800])
+  })
+
+  it('derives the click interval from bpm', async () => {
+    const { result } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(90, 3))
+    const starts = mockCtx.createOscillator.mock.results.map(
+      (r) => r.value.start.mock.calls[0][0] as number,
+    )
+    expect(starts[1]).toBeCloseTo(60 / 90)
+    expect(starts[2]).toBeCloseTo(120 / 90)
+  })
+
+  it('applies the click audio-session policy before opening a context', async () => {
+    const { result } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(120, 1))
+    expect(AudioManager.setSystemOptions).toHaveBeenCalledWith({
+      ios: CLICK_AUDIO_SESSION,
+    })
+  })
+
+  it('replaces a closed context instead of reusing it', async () => {
+    const { result } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(120, 1))
+    mockCtx.state = 'closed'
+    const closed = mockCtx
+    mockCtx = makeMockCtx()
+    await act(() => result.current.play(120, 1))
+    expect(AudioContext).toHaveBeenCalledTimes(2)
+    expect(closed.createOscillator).toHaveBeenCalledTimes(1)
+    expect(mockCtx.createOscillator).toHaveBeenCalledTimes(1)
   })
 
   it('closes the context on unmount and tolerates close/resume failures', async () => {

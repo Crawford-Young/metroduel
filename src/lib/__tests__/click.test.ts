@@ -5,14 +5,17 @@ import { scheduleClick } from '@/lib/audio/click'
 interface MockNodes {
   readonly ctx: BaseAudioContext
   readonly osc: {
-    frequency: { value: number }
-    start: jest.Mock
-    stop: jest.Mock
+    readonly frequency: { value: number }
+    readonly connect: jest.Mock
+    readonly start: jest.Mock
+    readonly stop: jest.Mock
   }
   readonly gain: {
-    setValueAtTime: jest.Mock
-    exponentialRampToValueAtTime: jest.Mock
+    readonly setValueAtTime: jest.Mock
+    readonly exponentialRampToValueAtTime: jest.Mock
   }
+  readonly gainNode: { readonly connect: jest.Mock }
+  readonly destination: object
 }
 
 function mockNodes(): MockNodes {
@@ -26,12 +29,14 @@ function mockNodes(): MockNodes {
     setValueAtTime: jest.fn(),
     exponentialRampToValueAtTime: jest.fn(),
   }
+  const gainNode = { gain, connect: jest.fn() }
+  const destination = {}
   const ctx = {
-    destination: {},
+    destination,
     createOscillator: () => osc,
-    createGain: () => ({ gain, connect: jest.fn() }),
+    createGain: () => gainNode,
   } as unknown as BaseAudioContext
-  return { ctx, osc, gain }
+  return { ctx, osc, gain, gainNode, destination }
 }
 
 describe('scheduleClick', () => {
@@ -43,6 +48,13 @@ describe('scheduleClick', () => {
     expect(gain.exponentialRampToValueAtTime).toHaveBeenCalledWith(0.001, 1.05)
     expect(osc.start).toHaveBeenCalledWith(1)
     expect(osc.stop).toHaveBeenCalledWith(1.05)
+  })
+
+  it('routes oscillator -> gain -> speakers', () => {
+    const { ctx, osc, gainNode, destination } = mockNodes()
+    scheduleClick(ctx, 0, true)
+    expect(osc.connect).toHaveBeenCalledWith(gainNode)
+    expect(gainNode.connect).toHaveBeenCalledWith(destination)
   })
 
   it('plays a softer low click otherwise', () => {
