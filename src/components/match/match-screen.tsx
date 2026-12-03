@@ -6,7 +6,11 @@ import { HumanTurn } from '@/components/match/human-turn'
 import { MatchHud } from '@/components/match/match-hud'
 import { MatchReveal } from '@/components/match/match-reveal'
 import { MatchSetup, type MatchConfig } from '@/components/match/match-setup'
-import { MatchVictory } from '@/components/match/match-victory'
+import { MatchStage } from '@/components/match/match-stage'
+import {
+  MatchVictory,
+  type VictoryPending,
+} from '@/components/match/match-victory'
 import { useMatchLoop } from '@/hooks/useMatchLoop'
 import type { TempoPlayback } from '@/hooks/useTempoPlayback'
 import type { DuelState, PlayerIndex } from '@/lib/duel/types'
@@ -21,6 +25,8 @@ export interface MatchAds {
   readonly canShowAds: () => boolean
   /** Resolves true only if the player earned the reward. */
   readonly showRewarded: () => Promise<boolean>
+  /** The next showPostMatchInterstitial() will try to show an ad. */
+  readonly isInterstitialDue: () => boolean
   /** Call once per finished match on leaving it; may show an interstitial. */
   readonly showPostMatchInterstitial: () => Promise<boolean>
 }
@@ -96,26 +102,26 @@ function MatchPlay({
     now,
   })
   const { state } = loop
-  // An ad is loading or playing: the victory buttons wait for it.
-  const [busy, setBusy] = useState(false)
+  // What the victory screen waits on; its buttons are disabled meanwhile.
+  const [pending, setPending] = useState<VictoryPending>('none')
   const [noReward, setNoReward] = useState(false)
   const names = playerNames(opponent)
 
   /** Leaves the finished match: record it, maybe an interstitial, then go. */
   const leave = async (next: () => void): Promise<void> => {
-    setBusy(true)
+    setPending(ads.isInterstitialDue() ? 'ad' : 'leaving')
     setNoReward(false)
     loop.finish()
     await ads.showPostMatchInterstitial()
-    setBusy(false)
+    setPending('none')
     next()
   }
 
   const secondWind = async (): Promise<void> => {
-    setBusy(true)
+    setPending('ad')
     setNoReward(false)
     const earned = await ads.showRewarded()
-    setBusy(false)
+    setPending('none')
     if (earned) loop.revive()
     else setNoReward(true)
   }
@@ -148,12 +154,14 @@ function MatchPlay({
             {...turnProps}
           />
         ) : (
-          <AiTurn
-            key={`ai-${state.roundNumber}`}
-            tier={opponent}
-            rng={rng}
-            {...turnProps}
-          />
+          <MatchStage>
+            <AiTurn
+              key={`ai-${state.roundNumber}`}
+              tier={opponent}
+              rng={rng}
+              {...turnProps}
+            />
+          </MatchStage>
         )
       case 'reveal':
         return state.lastResult ? (
@@ -170,7 +178,7 @@ function MatchPlay({
             winner={state.players[0].hp === 0 ? 1 : 0}
             rounds={state.roundNumber}
             result={state.lastResult}
-            busy={busy}
+            pending={pending}
             secondWind={
               loop.secondWindOffered
                 ? { onAccept: () => void secondWind(), noReward }
@@ -193,9 +201,7 @@ function MatchPlay({
         activePlayer={activePlayer(state)}
         roundNumber={state.roundNumber}
       />
-      <ScrollView contentContainerClassName="grow items-center justify-center px-6 py-8">
-        {content}
-      </ScrollView>
+      {content}
     </View>
   )
 }

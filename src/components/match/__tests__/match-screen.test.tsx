@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
 
 import { MatchScreen, type MatchAds } from '@/components/match/match-screen'
 import { ARMING_DELAY_MS } from '@/hooks/useArmed'
@@ -28,6 +34,7 @@ function fakePlayback(): TempoPlayback & { play: jest.Mock } {
 interface FakeAds extends MatchAds {
   readonly canShowAds: jest.Mock<boolean, []>
   readonly showRewarded: jest.Mock<Promise<boolean>, []>
+  readonly isInterstitialDue: jest.Mock<boolean, []>
   readonly showPostMatchInterstitial: jest.Mock<Promise<boolean>, []>
 }
 
@@ -35,6 +42,7 @@ function fakeAds({ canShow = false, reward = true } = {}): FakeAds {
   return {
     canShowAds: jest.fn(() => canShow),
     showRewarded: jest.fn(async () => reward),
+    isInterstitialDue: jest.fn(() => false),
     showPostMatchInterstitial: jest.fn(async () => false),
   }
 }
@@ -79,7 +87,9 @@ async function soloRound(p1: number): Promise<void> {
 }
 
 function health(name: string): ReturnType<typeof screen.getByRole> {
-  return screen.getByRole('progressbar', { name: `${name} health` })
+  return screen.getByRole('progressbar', {
+    name: new RegExp(`^${name} health`),
+  })
 }
 
 interface Rendered {
@@ -140,7 +150,11 @@ describe('MatchScreen — hot-seat', () => {
     expect(screen.getByText('P2 80 · off 40')).toBeOnTheScreen()
     expect(screen.getByText('40 gap × 1 = 40 damage')).toBeOnTheScreen()
     expect(health('P2')).toHaveAccessibilityValue({ now: STARTING_HP - 40 })
-    expect(screen.getByLabelText('P1 multiplier ×2')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('progressbar', {
+        name: /^P1 health, multiplier times 2/,
+      }),
+    ).toBeOnTheScreen()
 
     await pressArmed('Next round')
     expect(screen.getByText("P1's turn")).toBeOnTheScreen()
@@ -236,6 +250,7 @@ describe('MatchScreen — hot-seat', () => {
     let finishAd: (shown: boolean) => void = () => undefined
     const ads: MatchAds = {
       ...fakeAds(),
+      isInterstitialDue: () => true,
       showPostMatchInterstitial: () =>
         new Promise<boolean>((resolve) => (finishAd = resolve)),
     }
@@ -246,6 +261,7 @@ describe('MatchScreen — hot-seat', () => {
     expect(onExit).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Rematch' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Exit' })).toBeDisabled()
+    expect(screen.getByText('Loading ad…')).toBeOnTheScreen()
 
     await act(async () => finishAd(true))
     expect(onExit).toHaveBeenCalledTimes(1)
@@ -254,6 +270,7 @@ describe('MatchScreen — hot-seat', () => {
   it('shows the interstitial once every third finished match', async () => {
     const controller: AdsController = {
       enabled: true,
+      canShowAds: () => true,
       start: jest.fn(),
       openPrivacyOptions: jest.fn(),
       showRewarded: jest.fn(),
@@ -373,6 +390,30 @@ describe('MatchScreen — solo', () => {
     })
   })
 
+  it('keeps Rematch and Exit disabled, saying so, while the rewarded ad runs', async () => {
+    let finishAd: (earned: boolean) => void = () => undefined
+    const ads: MatchAds = {
+      ...fakeAds({ canShow: true }),
+      showRewarded: () =>
+        new Promise<boolean>((resolve) => (finishAd = resolve)),
+    }
+    const { onExit } = await renderScreen({ ads })
+    await press('Start Match')
+    await soloRound(OFF_160)
+    await pressArmed('Second Wind')
+
+    for (const name of ['Rematch', 'Exit', 'Second Wind']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+    expect(screen.getByText('Loading ad…')).toBeOnTheScreen()
+    await press('Exit')
+    expect(onExit).not.toHaveBeenCalled()
+
+    await act(async () => finishAd(false))
+    expect(screen.queryByText('Loading ad…')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Exit' })).toBeEnabled()
+  })
+
   it('changes nothing when the ad ends without a reward', async () => {
     const ads = fakeAds({ canShow: true, reward: false })
     const { onRecord, onExit } = await renderScreen({ ads })
@@ -390,5 +431,64 @@ describe('MatchScreen — solo', () => {
     expect(onExit).toHaveBeenCalledTimes(1)
     expect(onRecord).toHaveBeenCalledTimes(1)
     expect(onRecord.mock.calls[0][0].winner).toBe(1)
+  })
+})
+
+/**
+ * A stray fifth tap, one beat after the fourth, lands where the tap pad was.
+ * RNTL has no layout, so this proves the structure, not pixels: the pad lives
+ * in the stage body, and on the screen that follows the body holds no button
+ * at all (every button is in the separate action area below it). The live
+ * Playwright pass hit-tests the pad's real footprint.
+ */
+async function strayTapWherePadWas(beatMs: number): Promise<void> {
+  await act(() => jest.advanceTimersByTime(beatMs))
+  const body = screen.getByTestId('match-stage-body')
+  expect(within(body).queryAllByRole('button')).toHaveLength(0)
+  await fireEvent.press(body)
+}
+
+function expectPadInBody(): void {
+  expect(
+    within(screen.getByTestId('match-stage-body')).getByRole('button', {
+      name: 'Tap',
+    }),
+  ).toBeOnTheScreen()
+}
+
+describe.each([
+  // [label, the beat (ms) of the tapping that ends in a stray tap, P1's taps for the victory run]
+  ['40 BPM', EXACT, OFF_160],
+  ['120 BPM', OFF_80, EXACT],
+])('MatchScreen — a stray tap at %s', (_label, beat, p1ForVictory) => {
+  it('presses nothing on the handoff or the reveal', async () => {
+    await startHotSeat()
+    await pressArmed('Ready')
+    expectPadInBody()
+    await tapFour(beat)
+    await strayTapWherePadWas(beat)
+    expect(screen.getByText("P2's turn")).toBeOnTheScreen()
+    expect(screen.queryByRole('button', { name: 'Tap' })).toBeNull()
+
+    await pressArmed('Ready')
+    expectPadInBody()
+    await tapFour(beat) // same tempo: a tie, so a reveal follows
+    await strayTapWherePadWas(beat)
+    expect(screen.getByText('Tie — no damage')).toBeOnTheScreen()
+  })
+
+  it('presses nothing on the victory screen', async () => {
+    const { onExit } = await startHotSeat()
+    while (screen.queryByText('Match over') === null) {
+      if (screen.queryByText(/wins the round/)) await pressArmed('Next round')
+      await pressArmed('Ready')
+      await tapFour(p1ForVictory)
+      await pressArmed('Ready')
+      expectPadInBody()
+      await tapFour(beat)
+    }
+    await strayTapWherePadWas(beat)
+    expect(screen.getByText('Match over')).toBeOnTheScreen()
+    expect(onExit).not.toHaveBeenCalled()
   })
 })

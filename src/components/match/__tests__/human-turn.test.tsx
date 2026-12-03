@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
 
 import { HumanTurn } from '@/components/match/human-turn'
 import { ARMING_DELAY_MS } from '@/hooks/useArmed'
@@ -49,6 +55,7 @@ describe('HumanTurn — hot-seat handoff', () => {
       />,
     )
 
+    expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled()
     await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
     await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
     await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
@@ -58,6 +65,36 @@ describe('HumanTurn — hot-seat handoff', () => {
     await act(() => jest.advanceTimersByTime(1))
     await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
     expect(screen.getByText('137')).toBeOnTheScreen()
+  })
+
+  it('puts Ready in the bottom action area, apart from where the pad sits', async () => {
+    await render(
+      <HumanTurn
+        player="P2"
+        mode="tap"
+        target={137}
+        handoff
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+    const body = screen.getByTestId('match-stage-body')
+    expect(within(body).queryAllByRole('button')).toHaveLength(0)
+    expect(
+      within(screen.getByTestId('match-actions')).getByRole('button', {
+        name: 'Ready',
+      }),
+    ).toBeOnTheScreen()
+
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
+    await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
+    // The tap pad lives in the body; the turn has no action area at all.
+    expect(
+      within(screen.getByTestId('match-stage-body')).getByRole('button', {
+        name: 'Tap',
+      }),
+    ).toBeOnTheScreen()
+    expect(screen.queryByTestId('match-actions')).toBeNull()
   })
 
   it('goes straight to the round without a handoff', async () => {

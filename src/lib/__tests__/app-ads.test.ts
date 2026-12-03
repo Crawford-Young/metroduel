@@ -3,8 +3,9 @@ import {
   appAds,
   createAppAds,
 } from '@/lib/ads/app-ads'
-import type { AdsController } from '@/lib/ads/controller'
-import type { ConsentSnapshot } from '@/lib/ads/sdk'
+import type { AdsOn } from '@/lib/ads/config'
+import { createAdsController, type AdsController } from '@/lib/ads/controller'
+import type { AdsSdk, ConsentSnapshot } from '@/lib/ads/sdk'
 
 const ALLOWED: ConsentSnapshot = {
   canRequestAds: true,
@@ -16,50 +17,76 @@ const DENIED: ConsentSnapshot = {
 }
 
 interface FakeController extends AdsController {
+  readonly canShowAds: jest.Mock<boolean, []>
   readonly start: jest.Mock<Promise<ConsentSnapshot>, []>
   readonly openPrivacyOptions: jest.Mock<Promise<ConsentSnapshot>, []>
   readonly showInterstitial: jest.Mock<Promise<boolean>, []>
   readonly showRewarded: jest.Mock<Promise<boolean>, []>
 }
 
-function fakeController(
-  enabled: boolean,
-  consent: ConsentSnapshot = ALLOWED,
-): FakeController {
+function fakeController(enabled: boolean, canShow = true): FakeController {
   return {
     enabled,
-    start: jest.fn(async () => consent),
+    canShowAds: jest.fn(() => enabled && canShow),
+    start: jest.fn(async () => ALLOWED),
     openPrivacyOptions: jest.fn(async () => DENIED),
     showInterstitial: jest.fn(async () => true),
     showRewarded: jest.fn(async () => true),
   }
 }
 
+const ON: AdsOn = {
+  enabled: true,
+  iosAppId: 'app',
+  interstitialId: 'int',
+  rewardedId: 'rew',
+}
+
+/** Just enough SDK for consent + init; no ad is ever created. */
+function sdk(overrides: Partial<AdsSdk> = {}): AdsSdk {
+  return {
+    gatherConsent: async () => ALLOWED,
+    showPrivacyOptions: async () => DENIED,
+    initialize: async () => undefined,
+    createInterstitial: () => {
+      throw new Error('unused')
+    },
+    createRewarded: () => {
+      throw new Error('unused')
+    },
+    ...overrides,
+  }
+}
+
 describe('createAppAds — can ads be shown', () => {
-  it('says no before consent has been gathered', () => {
-    expect(createAppAds(fakeController(true)).canShowAds()).toBe(false)
+  it('asks the controller, which owns consent and the SDK start', async () => {
+    const controller = fakeController(true, false)
+    const ads = createAppAds(controller)
+    expect(ads.canShowAds()).toBe(false)
+    controller.canShowAds.mockReturnValue(true)
+    expect(ads.canShowAds()).toBe(true)
   })
 
-  it('says yes once start() reports that ads may be requested', async () => {
-    const ads = createAppAds(fakeController(true))
+  it('says yes once consent is gathered and the SDK has started', async () => {
+    const ads = createAppAds(createAdsController(ON, async () => sdk()))
+    expect(ads.canShowAds()).toBe(false)
     await expect(ads.start()).resolves.toEqual(ALLOWED)
     expect(ads.canShowAds()).toBe(true)
   })
 
-  it('says no when consent was refused', async () => {
-    const ads = createAppAds(fakeController(true, DENIED))
-    await ads.start()
-    expect(ads.canShowAds()).toBe(false)
-  })
-
-  it('says no when ads are off, whatever the snapshot', async () => {
-    const ads = createAppAds(fakeController(false))
-    await ads.start()
+  it('says no when consent was given but the SDK failed to start', async () => {
+    const failing = sdk({
+      initialize: async () => {
+        throw new Error('init failed')
+      },
+    })
+    const ads = createAppAds(createAdsController(ON, async () => failing))
+    await expect(ads.start()).resolves.toEqual(ALLOWED)
     expect(ads.canShowAds()).toBe(false)
   })
 
   it('follows a consent change made from the privacy options', async () => {
-    const ads = createAppAds(fakeController(true))
+    const ads = createAppAds(createAdsController(ON, async () => sdk()))
     await ads.start()
     await expect(ads.openPrivacyOptions()).resolves.toEqual(DENIED)
     expect(ads.canShowAds()).toBe(false)
@@ -100,6 +127,21 @@ describe('createAppAds — post-match interstitial cadence', () => {
     expect(controller.showInterstitial).toHaveBeenCalledTimes(2)
   })
 
+  it('says in advance whether leaving will try an interstitial', async () => {
+    const ads = createAppAds(fakeController(true), 2)
+    const due: boolean[] = []
+    for (let i = 0; i < 4; i++) {
+      due.push(ads.isInterstitialDue())
+      await ads.showPostMatchInterstitial()
+    }
+    expect(due).toEqual([false, true, false, true])
+  })
+
+  it('never says an interstitial is due when ads cannot show', async () => {
+    const ads = createAppAds(fakeController(true, false), 1)
+    expect(ads.isInterstitialDue()).toBe(false)
+  })
+
   it('uses the default cadence', async () => {
     const controller = fakeController(true)
     const ads = createAppAds(controller)
@@ -115,6 +157,7 @@ describe('appAds', () => {
     expect(appAds.enabled).toBe(false)
     await appAds.start()
     expect(appAds.canShowAds()).toBe(false)
+    expect(appAds.isInterstitialDue()).toBe(false)
     for (let i = 0; i < INTERSTITIAL_EVERY_N_MATCHES; i++) {
       await expect(appAds.showPostMatchInterstitial()).resolves.toBe(false)
     }
