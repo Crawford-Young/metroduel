@@ -18,7 +18,7 @@ Expo SDK 57 (RN 0.86, React 19.2), TypeScript strict, Expo Router (file-based, `
 
 ## Env-gating rule
 
-Ads are fully env-gated. No configured ad unit IDs (`EXPO_PUBLIC_ADMOB_*` empty) → zero ad code paths run in dev, CI, Jest, and Maestro. See `.env.example`; real values live in `.env.local` (gitignored).
+Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad code paths run in dev, CI, Jest, and Maestro: `src/lib/ads` never even evaluates the ads library. The native SDK is still linked, and it crashes at launch without an app ID, so `app.config.js` falls back to Google's sample iOS app ID when `EXPO_PUBLIC_ADMOB_IOS_APP_ID` is unset. Release builds must set the real one. Android is out of scope for v1; the plugin warns that no `androidAppId` is set. See `.env.example`; real values live in `.env.local` (gitignored).
 
 ## Native-module note
 
