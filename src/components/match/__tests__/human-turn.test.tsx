@@ -1,0 +1,204 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
+
+import { HumanTurn } from '@/components/match/human-turn'
+import type { TempoPlayback } from '@/hooks/useTempoPlayback'
+
+function fakePlayback(): TempoPlayback & { play: jest.Mock } {
+  return { play: jest.fn() }
+}
+
+beforeEach(() => jest.useFakeTimers())
+afterEach(() => jest.useRealTimers())
+
+describe('HumanTurn — hot-seat handoff', () => {
+  it('hides the round behind a look-away screen until Ready', async () => {
+    await render(
+      <HumanTurn
+        player="P2"
+        mode="tap"
+        target={137}
+        handoff
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+
+    expect(screen.getByText("P2's turn")).toBeOnTheScreen()
+    expect(
+      screen.getByText('Other player, look away. Press Ready when P2 is set.'),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText('137')).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
+
+    expect(screen.getByText('137')).toBeOnTheScreen()
+    expect(screen.queryByText("P2's turn")).toBeNull()
+  })
+
+  it('goes straight to the round without a handoff', async () => {
+    await render(
+      <HumanTurn
+        player="You"
+        mode="tap"
+        target={88}
+        handoff={false}
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull()
+    expect(screen.getByText('88')).toBeOnTheScreen()
+  })
+})
+
+describe('HumanTurn — tap mode', () => {
+  it('shows the target and counts taps toward four', async () => {
+    await render(
+      <HumanTurn
+        player="P1"
+        mode="tap"
+        target={100}
+        handoff={false}
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+
+    expect(screen.getByText('Tap this tempo')).toBeOnTheScreen()
+    expect(screen.getByText('0/4 taps')).toBeOnTheScreen()
+
+    jest.setSystemTime(0)
+    await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
+
+    expect(screen.getByText('1/4 taps')).toBeOnTheScreen()
+  })
+
+  it('submits the averaged tempo on the fourth tap', async () => {
+    const onSubmit = jest.fn()
+    await render(
+      <HumanTurn
+        player="P1"
+        mode="tap"
+        target={100}
+        handoff={false}
+        onSubmit={onSubmit}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+    const tap = screen.getByRole('button', { name: 'Tap' })
+
+    // Intervals of 400, 600 and 500 ms average 500 ms -> 120 BPM.
+    for (const at of [0, 400, 1000, 1500]) {
+      jest.setSystemTime(at)
+      await fireEvent(tap, 'pressIn')
+    }
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(onSubmit).toHaveBeenCalledWith(120)
+  })
+})
+
+describe('HumanTurn — guess mode', () => {
+  function renderGuess(
+    playback = fakePlayback(),
+    onSubmit: jest.Mock = jest.fn(),
+  ): Promise<unknown> {
+    return render(
+      <HumanTurn
+        player="P1"
+        mode="guess"
+        target={93}
+        handoff={false}
+        onSubmit={onSubmit}
+        useTempoPlaybackImpl={() => playback}
+      />,
+    )
+  }
+
+  it('never shows the target', async () => {
+    await renderGuess()
+
+    expect(screen.getByText('Guess the tempo')).toBeOnTheScreen()
+    expect(screen.queryByText('93')).toBeNull()
+  })
+
+  it('plays eight beats of the target, with one replay', async () => {
+    const playback = fakePlayback()
+    await renderGuess(playback)
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Listen' }))
+    expect(playback.play).toHaveBeenCalledWith(93, 8)
+
+    const replay = screen.getByRole('button', { name: 'Listen (1 left)' })
+    expect(replay).toBeEnabled()
+    await fireEvent.press(replay)
+
+    expect(playback.play).toHaveBeenCalledTimes(2)
+    expect(
+      screen.getByRole('button', { name: 'Listen (0 left)' }),
+    ).toBeDisabled()
+  })
+
+  it('starts the picker mid-range and submits the picked value', async () => {
+    const onSubmit = jest.fn()
+    await renderGuess(fakePlayback(), onSubmit)
+
+    const picker = screen.getByRole('adjustable', { name: 'Your guess' })
+    expect(picker).toHaveAccessibilityValue({ min: 40, max: 200, now: 120 })
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Raise by 10' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Raise by 1' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Lower by 10' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Lower by 10' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Lower by 1' }))
+
+    expect(screen.getByText('110')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Submit' }))
+    expect(onSubmit).toHaveBeenCalledWith(110)
+  })
+
+  it('steps with the screen-reader increment and decrement actions', async () => {
+    await renderGuess()
+    const picker = screen.getByRole('adjustable', { name: 'Your guess' })
+
+    await fireEvent(picker, 'accessibilityAction', {
+      nativeEvent: { actionName: 'increment' },
+    })
+    await fireEvent(picker, 'accessibilityAction', {
+      nativeEvent: { actionName: 'increment' },
+    })
+    await fireEvent(picker, 'accessibilityAction', {
+      nativeEvent: { actionName: 'decrement' },
+    })
+
+    expect(picker).toHaveAccessibilityValue({ now: 121, text: '121 BPM' })
+  })
+
+  it('repeats a step while a stepper is held', async () => {
+    await renderGuess()
+
+    const raise = screen.getByRole('button', { name: 'Raise by 1' })
+    await fireEvent(raise, 'longPress')
+    await act(() => jest.advanceTimersByTime(400))
+    await fireEvent(raise, 'pressOut')
+    await act(() => jest.advanceTimersByTime(400))
+
+    // One step on long press, then one per 80 ms repeat: 120 + 1 + 5.
+    expect(
+      screen.getByRole('adjustable', { name: 'Your guess' }),
+    ).toHaveAccessibilityValue({ now: 126 })
+  })
+
+  it('keeps the guess inside 40–200', async () => {
+    const onSubmit = jest.fn()
+    await renderGuess(fakePlayback(), onSubmit)
+
+    const raise = screen.getByRole('button', { name: 'Raise by 10' })
+    for (let i = 0; i < 10; i++) await fireEvent.press(raise)
+
+    expect(
+      screen.getByRole('adjustable', { name: 'Your guess' }),
+    ).toHaveAccessibilityValue({ now: 200 })
+  })
+})

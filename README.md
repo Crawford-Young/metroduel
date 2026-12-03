@@ -1,6 +1,6 @@
 # MetroDuel
 
-A standalone iOS rhythm-battle game built with Expo / React Native. Guess or tap the tempo to out-play a five-tier AI ladder, or pass the phone for local hot-seat duels. Ported from the instrumenttuner web Duel engine.
+A standalone iOS rhythm-battle game built with Expo / React Native. Guess or tap the tempo to out-play a four-tier AI ladder, or pass the phone for local hot-seat duels. Ported from the instrumenttuner web Duel engine.
 
 ## Stack
 
