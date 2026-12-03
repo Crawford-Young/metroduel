@@ -10,7 +10,7 @@ export const AI_TIERS: readonly AiTier[] = [
 ]
 
 export interface AiTierProfile {
-  /** Largest miss (BPM) in guess mode; answers land uniformly within ±this. */
+  /** Largest miss (BPM) in guess mode; every whole-BPM miss within ±this is equally likely. */
   readonly guessError: number
   /** Largest miss (BPM) in tap mode. Tapping a shown number is easier than hearing one. */
   readonly tapError: number
@@ -44,7 +44,7 @@ export interface AiAnswerInput {
   readonly rng?: () => number
 }
 
-/** The AI's answer for a round: the target plus a uniform miss within the tier's band, kept in range. */
+/** The AI's answer for a round: the target plus a uniform whole-BPM miss within the tier's band, kept in range. */
 export function aiAnswer({
   target,
   mode,
@@ -53,7 +53,8 @@ export function aiAnswer({
 }: AiAnswerInput): number {
   const profile = AI_TIER_PROFILES[tier]
   const band = mode === 'tap' ? profile.tapError : profile.guessError
-  const miss = Math.round((rng() * 2 - 1) * band)
+  // rng() is in [0, 1): floor over 2*band+1 slots gives each integer in [-band, band] equal odds.
+  const miss = Math.floor(rng() * (2 * band + 1)) - band
   return Math.min(MAX_TARGET_BPM, Math.max(MIN_TARGET_BPM, target + miss))
 }
 
@@ -63,5 +64,5 @@ export function aiThinkMs(
   rng: () => number = Math.random,
 ): number {
   const profile = AI_TIER_PROFILES[tier]
-  return profile.minThinkMs + Math.round(rng() * profile.thinkJitterMs)
+  return profile.minThinkMs + Math.floor(rng() * (profile.thinkJitterMs + 1))
 }
