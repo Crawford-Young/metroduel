@@ -107,13 +107,17 @@ describe('useDuelMatch', () => {
     const state = result.current.state
     expect(duelReducer(state, { type: 'UNKNOWN' } as never)).toBe(state)
   })
+
   // MetroDuel addition: Jest's istanbul coverage counts the default `rng` parameter
   // as a branch, which the web suite's v8 coverage did not.
   it('defaults to Math.random for target draws', async () => {
     const spy = jest.spyOn(Math, 'random').mockReturnValue(0.5)
-    const { result } = await renderHook(() => useDuelMatch())
-    await act(() => result.current.startMatch('tap'))
-    expect(result.current.state.target).toBe(120)
-    spy.mockRestore()
+    try {
+      const { result } = await renderHook(() => useDuelMatch())
+      await act(() => result.current.startMatch('tap'))
+      expect(result.current.state.target).toBe(120)
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
