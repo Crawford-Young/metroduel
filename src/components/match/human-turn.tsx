@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { View, type PressableProps } from 'react-native'
 
 import { BpmPicker } from '@/components/match/bpm-picker'
+import { MatchStage } from '@/components/match/match-stage'
 import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
+import { useArmed } from '@/hooks/useArmed'
 import {
   useTapTempo,
   type TapTempo,
@@ -57,51 +59,68 @@ export function HumanTurn({
     onComplete: onSubmit,
   })
   const playback = useTempoPlaybackImpl()
+  // Ready sits in the action area, away from the pad P1 just used; the
+  // arming delay is a backstop for a tap that still lands there.
+  const armed = useArmed()
 
   if (!revealed) {
     return (
-      <View className="w-full max-w-sm items-center gap-6">
-        <AppText variant="title">{`${player}'s turn`}</AppText>
-        <AppText variant="muted" className="text-center">
-          {`Other player, look away. Press Ready when ${player} is set.`}
-        </AppText>
-        <Button label="Ready" onPress={() => setRevealed(true)} />
-      </View>
+      <MatchStage
+        actions={
+          <Button
+            label="Ready"
+            disabled={!armed}
+            dimmed={false}
+            onPress={() => setRevealed(true)}
+          />
+        }
+      >
+        <View className="w-full max-w-sm items-center gap-6">
+          <AppText variant="title">{`${player}'s turn`}</AppText>
+          <AppText variant="muted" className="text-center">
+            {`Other player, look away. Press Ready when ${player} is set.`}
+          </AppText>
+        </View>
+      </MatchStage>
     )
   }
 
   if (mode === 'tap') {
     return (
-      <View className="w-full max-w-sm items-center gap-6">
-        <AppText variant="label">Tap this tempo</AppText>
-        <AppText variant="display">{target}</AppText>
-        <AppText variant="label">{`${tapTempo.tapCount}/${REQUIRED_TAPS} taps`}</AppText>
-        {/* Taps land on press-in: touch-down is the beat, not the release. */}
-        <Button
-          label="Tap"
-          onPressIn={tapTempo.tap}
-          className="h-36 w-36"
-          {...IMMEDIATE_PRESS_IN}
-        />
-      </View>
+      <MatchStage>
+        <View className="w-full max-w-sm items-center gap-6">
+          <AppText variant="label">Tap this tempo</AppText>
+          <AppText variant="display">{target}</AppText>
+          <AppText variant="label">{`${tapTempo.tapCount}/${REQUIRED_TAPS} taps`}</AppText>
+          {/* Taps land on press-in: touch-down is the beat, not the release. */}
+          <Button
+            label="Tap"
+            onPressIn={tapTempo.tap}
+            className="h-36 w-36"
+            {...IMMEDIATE_PRESS_IN}
+          />
+        </View>
+      </MatchStage>
     )
   }
 
   return (
-    <View className="w-full max-w-sm items-center gap-6">
-      <AppText variant="label">Guess the tempo</AppText>
-      <Button
-        label={
-          playsLeft <= MAX_REPLAYS ? `Listen (${playsLeft} left)` : 'Listen'
-        }
-        disabled={playsLeft <= 0}
-        onPress={() => {
-          playback.play(target, PLAYBACK_BEATS)
-          setPlaysLeft((n) => n - 1)
-        }}
-      />
-      <BpmPicker value={guess} onChange={setGuess} />
-      <Button label="Submit" onPress={() => onSubmit(guess)} />
-    </View>
+    <MatchStage>
+      <View className="w-full max-w-sm items-center gap-6">
+        <AppText variant="label">Guess the tempo</AppText>
+        <Button
+          label={
+            playsLeft <= MAX_REPLAYS ? `Listen (${playsLeft} left)` : 'Listen'
+          }
+          disabled={playsLeft <= 0}
+          onPress={() => {
+            playback.play(target, PLAYBACK_BEATS)
+            setPlaysLeft((n) => n - 1)
+          }}
+        />
+        <BpmPicker value={guess} onChange={setGuess} />
+        <Button label="Submit" onPress={() => onSubmit(guess)} />
+      </View>
+    </MatchStage>
   )
 }

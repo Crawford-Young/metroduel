@@ -18,7 +18,13 @@ Expo SDK 57 (RN 0.86, React 19.2), TypeScript strict, Expo Router (file-based, `
 
 ## Env-gating rule
 
-Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad code paths run in dev, CI, Jest, and Maestro: `src/lib/ads` never even evaluates the ads library. The native SDK is still linked, and it crashes at launch without an app ID, so `app.config.js` falls back to Google's sample iOS app ID when `EXPO_PUBLIC_ADMOB_IOS_APP_ID` is unset. Release builds must set the real one. Android is out of scope for v1; the plugin warns that no `androidAppId` is set. See `.env.example`; real values live in `.env.local` (gitignored).
+Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad code paths run in dev, CI, Jest, and Maestro: `src/lib/ads` never even evaluates the ads library. The native SDK is still linked, and it crashes at launch without an app ID, so `app.config.js` falls back to Google's sample iOS app ID when `EXPO_PUBLIC_ADMOB_IOS_APP_ID` is unset. Release builds must set the real one. Android is out of scope for v1; the plugin warns that no `androidAppId` is set. Web builds (previews and screenshots only) resolve `src/lib/ads/sdk.web.ts`, which has no SDK, because the ads library can't be bundled for web. See `.env.example`; real values live in `.env.local` (gitignored).
+
+## Match loop
+
+- `src/lib/match/loop.ts` layers MetroDuel's meta on the ported `duelReducer` without editing it: per-match damage tallies (HP actually removed, so overkill is capped) and the solo-only **Second Wind** (`REVIVE`, once per match: player 1 back on `REVIVE_HP` at the reveal of the lost round). `useMatchLoop` records each finished match exactly once. While a Second Wind is on offer, the match is recorded only when the player leaves it or when the revived match ends.
+- Ads: one app-level instance (`appAds` in `src/lib/ads/app-ads.ts`), started from the root layout and passed to `MatchScreen` as a prop (tests pass a fake). Second Wind is offered only when the controller's `canShowAds()` says an ad can really play (consent given and the SDK started); the controller is the only holder of consent and SDK state. The post-match interstitial plays on every `INTERSTITIAL_EVERY_N_MATCHES`th exit from the victory screen, and navigation waits for it behind a visible "Loading ad…". A shown ad that never closes is abandoned after `AD_MAX_SHOW_MS` (not shown, no reward).
+- Stray taps: every match screen renders through `MatchStage`, a top-aligned body plus a bottom action area. The tap pad lives in the body; every follow-up button (handoff Ready, Next round, the victory actions) lives in the action area, so a tap where the pad was can't land on one. As a backstop those buttons are `disabled` for `ARMING_DELAY_MS` (`useArmed`); `Button`'s `dimmed={false}` keeps that from flashing. Disable rather than drop `onPress`: Pressability reads `onPress` on release, so a press that started disarmed would still fire.
 
 ## Native-module note
 
@@ -31,7 +37,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - Jest coverage is enforced at 100% (branches/functions/lines/statements) scoped to `src/lib/**` and `src/hooks/**`.
 - Conventional Commits (commitlint + husky). Co-Authored-By trailer on every commit.
 - Theme: dark-first, light supported. Semantic colour tokens live in `src/theme/colors.json` (a light `DEFAULT` and a `dark` shade each), fed into `tailwind.config.js`; pair them as `bg-x dark:bg-x-dark`. The primitives in `src/components/ui/` (`AppText`, `Button`, `Choice`, `Screen`) hold the pairings, so screens rarely spell colours out.
-- Screens never import native-backed hooks (`useTempoPlayback`) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
+- Screens never import native-backed hooks (`useTempoPlayback`) or app singletons (`appAds`, the meta store) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`, `ads`, `onRecord`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
 
 ## Setup and CI
 

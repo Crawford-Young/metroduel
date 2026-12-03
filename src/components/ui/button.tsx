@@ -18,6 +18,12 @@ export interface ButtonProps extends Omit<PressableProps, 'children'> {
   readonly variant?: ButtonVariant
   /** Layout classes for the pressable (size, width); colours come from the variant. */
   readonly className?: string
+  /**
+   * Fade the button while disabled (the default). Pass false for a short
+   * arming delay, where a fade would flash on every screen change; it still
+   * reports disabled to assistive tech.
+   */
+  readonly dimmed?: boolean
 }
 
 /** Rounded-full action button with a mono uppercase label, as in the web duel. */
@@ -26,6 +32,7 @@ export function Button({
   variant = 'primary',
   className = 'min-w-40 px-6 py-4',
   disabled,
+  dimmed = Boolean(disabled),
   ...rest
 }: ButtonProps): React.JSX.Element {
   return (
@@ -34,7 +41,7 @@ export function Button({
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       className={`items-center justify-center rounded-full active:opacity-80 ${CONTAINER[variant]} ${
-        disabled ? 'opacity-40' : ''
+        disabled && dimmed ? 'opacity-40' : ''
       } ${className}`}
       {...rest}
     >

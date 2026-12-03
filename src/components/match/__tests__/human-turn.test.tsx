@@ -1,6 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
 
 import { HumanTurn } from '@/components/match/human-turn'
+import { ARMING_DELAY_MS } from '@/hooks/useArmed'
 import type { TempoPlayback } from '@/hooks/useTempoPlayback'
 
 function fakePlayback(): TempoPlayback & { play: jest.Mock } {
@@ -29,10 +36,65 @@ describe('HumanTurn — hot-seat handoff', () => {
     ).toBeOnTheScreen()
     expect(screen.queryByText('137')).toBeNull()
 
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
     await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
 
     expect(screen.getByText('137')).toBeOnTheScreen()
     expect(screen.queryByText("P2's turn")).toBeNull()
+  })
+
+  it('ignores Ready for the arming delay, so a stray tap cannot skip it', async () => {
+    await render(
+      <HumanTurn
+        player="P2"
+        mode="tap"
+        target={137}
+        handoff
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled()
+    await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
+    await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
+    expect(screen.getByText("P2's turn")).toBeOnTheScreen()
+    expect(screen.queryByText('137')).toBeNull()
+
+    await act(() => jest.advanceTimersByTime(1))
+    await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
+    expect(screen.getByText('137')).toBeOnTheScreen()
+  })
+
+  it('puts Ready in the bottom action area, apart from where the pad sits', async () => {
+    await render(
+      <HumanTurn
+        player="P2"
+        mode="tap"
+        target={137}
+        handoff
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+    const body = screen.getByTestId('match-stage-body')
+    expect(within(body).queryAllByRole('button')).toHaveLength(0)
+    expect(
+      within(screen.getByTestId('match-actions')).getByRole('button', {
+        name: 'Ready',
+      }),
+    ).toBeOnTheScreen()
+
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
+    await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
+    // The tap pad lives in the body; the turn has no action area at all.
+    expect(
+      within(screen.getByTestId('match-stage-body')).getByRole('button', {
+        name: 'Tap',
+      }),
+    ).toBeOnTheScreen()
+    expect(screen.queryByTestId('match-actions')).toBeNull()
   })
 
   it('goes straight to the round without a handoff', async () => {

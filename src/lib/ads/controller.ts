@@ -9,6 +9,12 @@ import {
 /** Give up on an ad that hasn't loaded by then, so a match never stalls on one. */
 export const AD_LOAD_TIMEOUT_MS = 8000
 
+/**
+ * Give up on a shown ad that never reports closing, so a stuck ad can't strand
+ * the player: it counts as not shown, with no reward, and is destroyed.
+ */
+export const AD_MAX_SHOW_MS = 120_000
+
 export const NO_CONSENT: ConsentSnapshot = {
   canRequestAds: false,
   privacyOptionsRequired: false,
@@ -16,6 +22,8 @@ export const NO_CONSENT: ConsentSnapshot = {
 
 export interface AdsController {
   readonly enabled: boolean
+  /** Consent allows ads and the SDK has started: a full-screen ad can be tried now. */
+  readonly canShowAds: () => boolean
   /** Runs the UMP consent flow and starts the SDK if ads are allowed. Safe to call once at launch. */
   readonly start: () => Promise<ConsentSnapshot>
   /** The settings consent row. */
@@ -31,16 +39,22 @@ interface PlayOutcome {
   readonly earned: boolean
 }
 
-function play(ad: FullScreenAd, timeoutMs: number): Promise<PlayOutcome> {
+function play(
+  ad: FullScreenAd,
+  timeoutMs: number,
+  maxShowMs: number,
+): Promise<PlayOutcome> {
   return new Promise((resolve) => {
     let earned = false
     let shown = false
     let done = false
+    let showTimer: ReturnType<typeof setTimeout> | undefined
     const unsubscribers: (() => void)[] = []
     const finish = (): void => {
       if (done) return
       done = true
       clearTimeout(timer)
+      clearTimeout(showTimer)
       unsubscribers.forEach((unsubscribe) => unsubscribe())
       ad.destroy()
       resolve({ shown, earned })
@@ -49,6 +63,11 @@ function play(ad: FullScreenAd, timeoutMs: number): Promise<PlayOutcome> {
     unsubscribers.push(
       ad.on('loaded', () => {
         clearTimeout(timer)
+        showTimer = setTimeout(() => {
+          shown = false
+          earned = false
+          finish()
+        }, maxShowMs)
         shown = true
         ad.show().catch(() => {
           shown = false
@@ -70,6 +89,7 @@ function play(ad: FullScreenAd, timeoutMs: number): Promise<PlayOutcome> {
 
 const OFF_CONTROLLER: AdsController = {
   enabled: false,
+  canShowAds: () => false,
   start: async () => NO_CONSENT,
   openPrivacyOptions: async () => NO_CONSENT,
   showInterstitial: async () => false,
@@ -84,6 +104,7 @@ export function createAdsController(
   config: AdConfig,
   loadSdk: () => Promise<AdsSdk> = loadAdsSdk,
   timeoutMs: number = AD_LOAD_TIMEOUT_MS,
+  maxShowMs: number = AD_MAX_SHOW_MS,
 ): AdsController {
   if (!config.enabled) return OFF_CONTROLLER
 
@@ -150,13 +171,15 @@ export function createAdsController(
     return starting
   }
 
+  const canShowAds = (): boolean =>
+    sdk !== null && consent.canRequestAds && initialized
+
   const showFullScreen = async (
     create: (live: AdsSdk) => FullScreenAd,
   ): Promise<PlayOutcome> => {
-    if (!sdk || !consent.canRequestAds || !initialized)
-      return { shown: false, earned: false }
+    if (!sdk || !canShowAds()) return { shown: false, earned: false }
     try {
-      return await play(create(sdk), timeoutMs)
+      return await play(create(sdk), timeoutMs, maxShowMs)
     } catch {
       return { shown: false, earned: false }
     }
@@ -164,6 +187,7 @@ export function createAdsController(
 
   return {
     enabled: true,
+    canShowAds,
     start,
     openPrivacyOptions: () =>
       withSdk(async (live) => settle(await live.showPrivacyOptions(), live)),

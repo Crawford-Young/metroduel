@@ -4,26 +4,48 @@ import { ScrollView, View } from 'react-native'
 import { AiTurn } from '@/components/match/ai-turn'
 import { HumanTurn } from '@/components/match/human-turn'
 import { MatchHud } from '@/components/match/match-hud'
+import { MatchReveal } from '@/components/match/match-reveal'
 import { MatchSetup, type MatchConfig } from '@/components/match/match-setup'
+import { MatchStage } from '@/components/match/match-stage'
 import {
-  RevealPlaceholder,
-  VictoryPlaceholder,
-} from '@/components/match/result-placeholders'
-import { useDuelMatch } from '@/hooks/useDuelMatch'
+  MatchVictory,
+  type VictoryPending,
+} from '@/components/match/match-victory'
+import { useMatchLoop } from '@/hooks/useMatchLoop'
 import type { TempoPlayback } from '@/hooks/useTempoPlayback'
 import type { DuelState, PlayerIndex } from '@/lib/duel/types'
 import { AI_TIER_LABELS } from '@/lib/duel/opponent'
-import type { MetaStats, Opponent } from '@/lib/meta/stats'
+import type { MatchRecord, MetaStats, Opponent } from '@/lib/meta/stats'
 
 const HOT_SEAT_NAMES = ['P1', 'P2'] as const
 
-export interface MatchScreenProps {
-  readonly stats: MetaStats
+/** The slice of the app's ads (appAds) a match uses; a fake in tests. */
+export interface MatchAds {
+  /** A rewarded ad could be shown right now: gates the Second Wind offer. */
+  readonly canShowAds: () => boolean
+  /** Resolves true only if the player earned the reward. */
+  readonly showRewarded: () => Promise<boolean>
+  /** The next showPostMatchInterstitial() will try to show an ad. */
+  readonly isInterstitialDue: () => boolean
+  /** Call once per finished match on leaving it; may show an interstitial. */
+  readonly showPostMatchInterstitial: () => Promise<boolean>
+}
+
+interface MatchServices {
   readonly onExit: () => void
+  /** Stores a finished match (the meta store's recordMatch). */
+  readonly onRecord: (record: MatchRecord) => void
+  readonly ads: MatchAds
   /** The playback hook (useTempoPlayback in the app), injected for tests. */
   readonly useTempoPlaybackImpl: () => TempoPlayback
   /** Drives targets and the AI; must be a stable reference. */
   readonly rng?: () => number
+  /** Clock for the match record. */
+  readonly now?: () => number
+}
+
+export interface MatchScreenProps extends MatchServices {
+  readonly stats: MetaStats
 }
 
 function playerNames(opponent: Opponent): readonly [string, string] {
@@ -41,33 +63,73 @@ function activePlayer(state: DuelState): PlayerIndex | null {
 /** One match from setup to victory: hot-seat, or player 1 against the AI. */
 export function MatchScreen({
   stats,
-  onExit,
-  useTempoPlaybackImpl,
   rng = Math.random,
+  ...services
 }: MatchScreenProps): React.JSX.Element {
   const [config, setConfig] = useState<MatchConfig | null>(null)
-  const { state, startMatch, submit, nextRound, rematch } = useDuelMatch(rng)
 
   if (config === null) {
     return (
       <ScrollView contentContainerClassName="grow items-center justify-center px-6 py-8">
-        <MatchSetup
-          stats={stats}
-          onStart={(next) => {
-            setConfig(next)
-            startMatch(next.mode)
-          }}
-        />
+        <MatchSetup stats={stats} onStart={setConfig} />
       </ScrollView>
     )
   }
+  return <MatchPlay config={config} rng={rng} {...services} />
+}
 
+interface MatchPlayProps extends MatchServices {
+  readonly config: MatchConfig
+  readonly rng: () => number
+}
+
+function MatchPlay({
+  config,
+  onExit,
+  onRecord,
+  ads,
+  useTempoPlaybackImpl,
+  rng,
+  now,
+}: MatchPlayProps): React.JSX.Element {
   const { opponent } = config
+  const loop = useMatchLoop({
+    mode: config.mode,
+    opponent,
+    onRecord,
+    canShowAds: ads.canShowAds,
+    rng,
+    now,
+  })
+  const { state } = loop
+  // What the victory screen waits on; its buttons are disabled meanwhile.
+  const [pending, setPending] = useState<VictoryPending>('none')
+  const [noReward, setNoReward] = useState(false)
   const names = playerNames(opponent)
+
+  /** Leaves the finished match: record it, maybe an interstitial, then go. */
+  const leave = async (next: () => void): Promise<void> => {
+    setPending(ads.isInterstitialDue() ? 'ad' : 'leaving')
+    setNoReward(false)
+    loop.finish()
+    await ads.showPostMatchInterstitial()
+    setPending('none')
+    next()
+  }
+
+  const secondWind = async (): Promise<void> => {
+    setPending('ad')
+    setNoReward(false)
+    const earned = await ads.showRewarded()
+    setPending('none')
+    if (earned) loop.revive()
+    else setNoReward(true)
+  }
+
   const turnProps = {
     mode: state.mode,
     target: state.target,
-    onSubmit: submit,
+    onSubmit: loop.submit,
   }
 
   const content = ((): React.JSX.Element | null => {
@@ -92,28 +154,38 @@ export function MatchScreen({
             {...turnProps}
           />
         ) : (
-          <AiTurn
-            key={`ai-${state.roundNumber}`}
-            tier={opponent}
-            rng={rng}
-            {...turnProps}
-          />
+          <MatchStage>
+            <AiTurn
+              key={`ai-${state.roundNumber}`}
+              tier={opponent}
+              rng={rng}
+              {...turnProps}
+            />
+          </MatchStage>
         )
       case 'reveal':
         return state.lastResult ? (
-          <RevealPlaceholder
+          <MatchReveal
             names={names}
             result={state.lastResult}
-            onNext={nextRound}
+            onNext={loop.nextRound}
           />
         ) : null
       case 'victory':
         return state.lastResult ? (
-          <VictoryPlaceholder
+          <MatchVictory
             names={names}
+            winner={state.players[0].hp === 0 ? 1 : 0}
+            rounds={state.roundNumber}
             result={state.lastResult}
-            onRematch={rematch}
-            onExit={onExit}
+            pending={pending}
+            secondWind={
+              loop.secondWindOffered
+                ? { onAccept: () => void secondWind(), noReward }
+                : null
+            }
+            onRematch={() => void leave(loop.rematch)}
+            onExit={() => void leave(onExit)}
           />
         ) : null
       default:
@@ -129,9 +201,7 @@ export function MatchScreen({
         activePlayer={activePlayer(state)}
         roundNumber={state.roundNumber}
       />
-      <ScrollView contentContainerClassName="grow items-center justify-center px-6 py-8">
-        {content}
-      </ScrollView>
+      {content}
     </View>
   )
 }
