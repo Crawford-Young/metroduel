@@ -13,10 +13,11 @@ Expo SDK 57 (RN 0.86, React 19.2), TypeScript strict, Expo Router (file-based, `
 - **No TanStack Query.** The apps domain lists TanStack Query for client async state; MetroDuel has no backend and no remote data, so it is intentionally absent. All state is local (Zustand + MMKV).
 - **Routing lives in `src/app/`, not `app/`.** The Expo SDK 57 `create-expo-app` default template nests the router under `src/`. Route files are `src/app/*.tsx`; the `@/*` path alias maps to `src/*`.
 - **Engine files are byte-faithful ports.** Files copied from `instrumenttuner@7156e04` carry a `// ported from instrumenttuner@7156e04` provenance header and have `'use client'` directives removed (meaningless in RN). Any behavioral divergence from the web source is deliberate and documented here.
+- **No Sentry.** The apps domain's Definition of Done lists Sentry; it was never installed and is dropped ahead of the GCP move, where crash reporting gets picked.
 
 ## Env-gating rule
 
-Ads are fully env-gated. No configured ad unit IDs (`EXPO_PUBLIC_ADMOB_*` empty) → zero ad code paths run in dev, CI, Jest, and Maestro. No crash reporting: Sentry was dropped ahead of the GCP move, and crash reporting gets picked with that migration. See `.env.example`; real values live in `.env.local` (gitignored).
+Ads are fully env-gated. No configured ad unit IDs (`EXPO_PUBLIC_ADMOB_*` empty) → zero ad code paths run in dev, CI, Jest, and Maestro. See `.env.example`; real values live in `.env.local` (gitignored).
 
 ## Native-module note
 
@@ -31,5 +32,5 @@ Ads are fully env-gated. No configured ad unit IDs (`EXPO_PUBLIC_ADMOB_*` empty)
 
 ## Setup and CI
 
-- `pnpm-workspace.yaml` denies `unrs-resolver`'s install script explicitly (`ignoredBuiltDependencies` for pnpm 10, `allowBuilds` for pnpm 11), so installs stay clean under both majors.
+- `pnpm-workspace.yaml` denies `unrs-resolver`'s install script explicitly (`allowBuilds: false`, read by pnpm 10.33 and 11; `ignoredBuiltDependencies` kept for older pnpm 10 builds), so installs stay clean under both majors.
 - `.github/workflows/ci.yml` runs lint, `format:check`, typecheck, Jest (100% coverage) and `pnpm audit --audit-level=high`. Every `pnpm-workspace.yaml` override carries its advisory and drop condition inline.
