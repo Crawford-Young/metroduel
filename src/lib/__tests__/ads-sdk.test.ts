@@ -4,12 +4,14 @@ import { loadAdsSdk } from '@/lib/ads/sdk'
 interface MockAd {
   readonly load: jest.Mock
   readonly show: jest.Mock
+  readonly destroy: jest.Mock
   readonly addAdEventListener: jest.Mock
 }
 
 const mockAd = (): MockAd => ({
   load: jest.fn(),
   show: jest.fn(async () => undefined),
+  destroy: jest.fn(),
   addAdEventListener: jest.fn(() => jest.fn()),
 })
 
@@ -63,6 +65,18 @@ describe('loadAdsSdk', () => {
     })
   })
 
+  it('treats an UNKNOWN privacy-options status as not required', async () => {
+    mockLib.AdsConsent.gatherConsent.mockResolvedValueOnce({
+      canRequestAds: false,
+      privacyOptionsRequirementStatus: 'UNKNOWN',
+    })
+    const sdk = await loadAdsSdk()
+    expect(await sdk.gatherConsent()).toEqual({
+      canRequestAds: false,
+      privacyOptionsRequired: false,
+    })
+  })
+
   it('initializes the Mobile Ads SDK', async () => {
     const sdk = await loadAdsSdk()
     await sdk.initialize()
@@ -78,8 +92,10 @@ describe('loadAdsSdk', () => {
     expect(InterstitialAd.createForAdRequest).toHaveBeenCalledWith('int-unit')
     ad.load()
     await ad.show()
+    ad.destroy()
     expect(mockLib.interstitial.load).toHaveBeenCalled()
     expect(mockLib.interstitial.show).toHaveBeenCalled()
+    expect(mockLib.interstitial.destroy).toHaveBeenCalled()
 
     const listener = jest.fn()
     ad.on('loaded', listener)
@@ -100,8 +116,10 @@ describe('loadAdsSdk', () => {
     expect(RewardedAd.createForAdRequest).toHaveBeenCalledWith('rew-unit')
     ad.load()
     await ad.show()
+    ad.destroy()
     expect(mockLib.rewarded.load).toHaveBeenCalled()
     expect(mockLib.rewarded.show).toHaveBeenCalled()
+    expect(mockLib.rewarded.destroy).toHaveBeenCalled()
 
     const listener = jest.fn()
     for (const event of ['loaded', 'earned', 'closed', 'error'] as const)

@@ -16,6 +16,8 @@ export type FullScreenAdEvent = 'loaded' | 'earned' | 'closed' | 'error'
 export interface FullScreenAd {
   readonly load: () => void
   readonly show: () => Promise<void>
+  /** Releases the native ad instance and its event subscription. */
+  readonly destroy: () => void
   /** Returns an unsubscribe function. */
   readonly on: (event: FullScreenAdEvent, listener: () => void) => () => void
 }
@@ -63,6 +65,7 @@ export async function loadAdsSdk(): Promise<AdsSdk> {
       return {
         load: () => ad.load(),
         show: () => ad.show(),
+        destroy: () => ad.destroy(),
         // Interstitials never grant a reward, so 'earned' never fires.
         on: (event, listener) =>
           event === 'earned'
@@ -81,6 +84,7 @@ export async function loadAdsSdk(): Promise<AdsSdk> {
       return {
         load: () => ad.load(),
         show: () => ad.show(),
+        destroy: () => ad.destroy(),
         on: (event, listener) => ad.addAdEventListener(events[event], listener),
       }
     },

@@ -41,6 +41,7 @@ function fakeAd(
     unitId,
     load: jest.fn(),
     show: jest.fn(showImpl),
+    destroy: jest.fn(),
     on: (event, listener) => {
       const set = listeners.get(event) ?? new Set()
       set.add(listener)
@@ -140,6 +141,58 @@ describe('consent', () => {
     expect(sdk.createRewarded).not.toHaveBeenCalled()
   })
 
+  it('stops ads as soon as consent is withdrawn from settings', async () => {
+    const sdk = fakeSdk({ showPrivacyOptions: jest.fn(async () => DENIED) })
+    const ads = createAdsController(ON, async () => sdk)
+    await ads.start()
+    expect(await ads.openPrivacyOptions()).toEqual(DENIED)
+    expect(await ads.showInterstitial()).toBe(false)
+    expect(sdk.createInterstitial).not.toHaveBeenCalled()
+  })
+
+  it('shares one consent flow, SDK load and init across overlapping calls', async () => {
+    const sdk = fakeSdk()
+    const loadSdk = jest.fn(async () => sdk)
+    const ads = createAdsController(ON, loadSdk)
+    const [a, b] = await Promise.all([
+      ads.start(),
+      ads.start(),
+      ads.openPrivacyOptions(),
+    ])
+    expect(a).toEqual(ALLOWED)
+    expect(b).toEqual(ALLOWED)
+    expect(loadSdk).toHaveBeenCalledTimes(1)
+    expect(sdk.gatherConsent).toHaveBeenCalledTimes(1)
+    expect(sdk.initialize).toHaveBeenCalledTimes(1)
+    // A later start() runs the flow again rather than replaying the old result.
+    await ads.start()
+    expect(sdk.gatherConsent).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries loading and initializing after a failure', async () => {
+    const sdk = fakeSdk({
+      initialize: jest
+        .fn<Promise<void>, []>()
+        .mockRejectedValueOnce(new Error('init failed'))
+        .mockResolvedValue(undefined),
+    })
+    const loadSdk = jest
+      .fn<Promise<AdsSdk>, []>()
+      .mockRejectedValueOnce(new Error('no module'))
+      .mockResolvedValue(sdk)
+    const ads = createAdsController(ON, loadSdk)
+    expect(await ads.start()).toEqual(NO_CONSENT)
+    expect(await ads.start()).toEqual(ALLOWED) // init failed: consent known, no ads yet
+    expect(await ads.showInterstitial()).toBe(false)
+    await ads.start()
+    expect(sdk.initialize).toHaveBeenCalledTimes(2)
+    const shown = ads.showInterstitial()
+    await flush()
+    sdk.ads[0].emit('loaded')
+    sdk.ads[0].emit('closed')
+    expect(await shown).toBe(true)
+  })
+
   it('shows nothing before start() has run', async () => {
     const sdk = fakeSdk()
     const ads = createAdsController(ON, async () => sdk)
@@ -203,6 +256,28 @@ describe('full-screen ads', () => {
     expect(await result).toBe(false)
   })
 
+  it('reports an interstitial whose show() rejects as not shown', async () => {
+    const sdk = fakeSdk({}, async () => {
+      throw new Error('not ready')
+    })
+    const ads = await started(sdk)
+    const result = ads.showInterstitial()
+    await flush()
+    sdk.ads[0].emit('loaded')
+    expect(await result).toBe(false)
+  })
+
+  it('reports a show-phase error after load as not shown', async () => {
+    const sdk = fakeSdk()
+    const ads = await started(sdk)
+    const result = ads.showInterstitial()
+    await flush()
+    sdk.ads[0].emit('loaded')
+    sdk.ads[0].emit('error')
+    expect(await result).toBe(false)
+    expect(sdk.ads[0].destroy).toHaveBeenCalledTimes(1)
+  })
+
   it('resolves false when show() rejects', async () => {
     const sdk = fakeSdk({}, async () => {
       throw new Error('not ready')
@@ -244,16 +319,26 @@ describe('full-screen ads', () => {
     expect(sdk.ads[0].listenerCount()).toBe(0)
   })
 
-  it('keeps showing a loaded ad past the load timeout', async () => {
+  it('keeps a loaded rewarded ad alive past the load timeout', async () => {
     jest.useFakeTimers()
     const sdk = fakeSdk()
     const ads = await started(sdk)
-    const result = ads.showInterstitial()
+    let settled = false
+    const result = ads.showRewarded().then((earned) => {
+      settled = true
+      return earned
+    })
     await flush()
     sdk.ads[0].emit('loaded')
     jest.advanceTimersByTime(AD_LOAD_TIMEOUT_MS * 2)
+    await flush()
+    // Still on screen: the game must not resume, and the reward must still count.
+    expect(settled).toBe(false)
+    expect(sdk.ads[0].listenerCount()).toBeGreaterThan(0)
+    sdk.ads[0].emit('earned')
     sdk.ads[0].emit('closed')
     expect(await result).toBe(true)
+    expect(sdk.ads[0].destroy).toHaveBeenCalledTimes(1)
   })
 
   it('resolves false if creating the ad throws', async () => {

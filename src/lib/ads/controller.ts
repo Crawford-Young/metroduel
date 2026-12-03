@@ -42,6 +42,7 @@ function play(ad: FullScreenAd, timeoutMs: number): Promise<PlayOutcome> {
       done = true
       clearTimeout(timer)
       unsubscribers.forEach((unsubscribe) => unsubscribe())
+      ad.destroy()
       resolve({ shown, earned })
     }
     const timer = setTimeout(finish, timeoutMs)
@@ -87,18 +88,46 @@ export function createAdsController(
   if (!config.enabled) return OFF_CONTROLLER
 
   let sdk: AdsSdk | null = null
+  let sdkLoading: Promise<AdsSdk> | null = null
   let consent: ConsentSnapshot = NO_CONSENT
   let initialized = false
+  let initializing: Promise<void> | null = null
+  let starting: Promise<ConsentSnapshot> | null = null
 
+  // Shared in-flight promises: overlapping calls (e.g. a StrictMode double
+  // effect) load the SDK and initialize it once. A failure clears the promise
+  // so a later call can retry.
+  const getSdk = (): Promise<AdsSdk> => {
+    sdkLoading ??= loadSdk().then(
+      (live) => (sdk = live),
+      (error: unknown) => {
+        sdkLoading = null
+        throw error
+      },
+    )
+    return sdkLoading
+  }
+
+  const ensureInitialized = (live: AdsSdk): Promise<void> => {
+    initializing ??= live.initialize().then(
+      () => {
+        initialized = true
+      },
+      (error: unknown) => {
+        initializing = null
+        throw error
+      },
+    )
+    return initializing
+  }
+
+  /** Consent can go down as well as up; ads stop as soon as it is withdrawn. */
   const settle = async (
     next: ConsentSnapshot,
     live: AdsSdk,
   ): Promise<ConsentSnapshot> => {
     consent = next
-    if (next.canRequestAds && !initialized) {
-      await live.initialize()
-      initialized = true
-    }
+    if (next.canRequestAds) await ensureInitialized(live)
     return next
   }
 
@@ -106,11 +135,19 @@ export function createAdsController(
     run: (live: AdsSdk) => Promise<ConsentSnapshot>,
   ): Promise<ConsentSnapshot> => {
     try {
-      sdk ??= await loadSdk()
-      return await run(sdk)
+      return await run(await getSdk())
     } catch {
       return consent
     }
+  }
+
+  const start = (): Promise<ConsentSnapshot> => {
+    starting ??= withSdk(async (live) =>
+      settle(await live.gatherConsent(), live),
+    ).finally(() => {
+      starting = null
+    })
+    return starting
   }
 
   const showFullScreen = async (
@@ -127,8 +164,7 @@ export function createAdsController(
 
   return {
     enabled: true,
-    start: () =>
-      withSdk(async (live) => settle(await live.gatherConsent(), live)),
+    start,
     openPrivacyOptions: () =>
       withSdk(async (live) => settle(await live.showPrivacyOptions(), live)),
     showInterstitial: async () =>
