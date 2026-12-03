@@ -8,7 +8,7 @@ Expo SDK 57 · TypeScript (strict) · Expo Router · NativeWind v4 · Zustand ·
 
 ## Requirements
 
-- Node ^20.19.4, ^22.13.0 or ^24.3.0+ (React Native 0.86 `engines`; CI uses 22)
+- Node ^20.19.4, ^22.13.0 or >=24.3.0 (React Native 0.86 `engines`; CI uses 22)
 - pnpm (this repo is pnpm-only — never npm or yarn)
 - For device runs: an EAS dev build. The native modules (MMKV, audio-api, ads) do **not** run in Expo Go.
 
