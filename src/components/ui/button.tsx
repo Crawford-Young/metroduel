@@ -1,16 +1,18 @@
 import { Pressable, Text, type PressableProps } from 'react-native'
 
-export type ButtonVariant = 'primary' | 'outline'
+export type ButtonVariant = 'primary' | 'outline' | 'danger'
 
 const CONTAINER: Readonly<Record<ButtonVariant, string>> = {
   primary: 'bg-accent dark:bg-accent-dark',
   outline:
     'border border-border bg-background dark:border-border-dark dark:bg-background-dark',
+  danger: 'bg-danger dark:bg-danger-dark',
 }
 
 const LABEL: Readonly<Record<ButtonVariant, string>> = {
   primary: 'text-background dark:text-background-dark',
   outline: 'text-foreground dark:text-foreground-dark',
+  danger: 'text-background dark:text-background-dark',
 }
 
 export interface ButtonProps extends Omit<PressableProps, 'children'> {
