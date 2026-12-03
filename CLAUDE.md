@@ -13,12 +13,12 @@ Expo SDK 57 (RN 0.86, React 19.2), TypeScript strict, Expo Router (file-based, `
 - **No TanStack Query.** The apps domain lists TanStack Query for client async state; MetroDuel has no backend and no remote data, so it is intentionally absent. All state is local (Zustand + MMKV).
 - **Routing lives in `src/app/`, not `app/`.** The Expo SDK 57 `create-expo-app` default template nests the router under `src/`. Route files are `src/app/*.tsx`; the `@/*` path alias maps to `src/*`.
 - **Engine files are byte-faithful ports.** Files copied from `instrumenttuner@7156e04` carry a `// ported from instrumenttuner@7156e04` provenance header and have `'use client'` directives removed (meaningless in RN). Any behavioral divergence from the web source is deliberate and documented here:
-  - `lib/audio/click.ts` and `hooks/useTempoPlayback.ts` take `AudioContext` from `react-native-audio-api` instead of the DOM global. The scheduling and click synthesis are unchanged. The library's config plugin is not used: its defaults add iOS background audio and Android permissions, which a foreground click never needs.
+  - `src/lib/audio/click.ts` and `src/hooks/useTempoPlayback.ts`: `AudioContext` comes from `react-native-audio-api` instead of the DOM global. The hook closes its context on unmount and then releases the iOS session, swallows a rejected `resume()`, and never reuses a closed context. The iOS session policy is `CLICK_AUDIO_SESSION` in `src/lib/audio/session.ts`. The library's config plugin is unused; its defaults add background audio and Android permissions a foreground click never needs.
 - **No Sentry.** The apps domain's Definition of Done lists Sentry; it was never installed and is dropped ahead of the GCP move, where crash reporting gets picked (#30).
 
 ## Env-gating rule
 
-Ads are fully env-gated. No configured ad unit IDs (`EXPO_PUBLIC_ADMOB_*` empty) → zero ad code paths run in dev, CI, Jest, and Maestro. See `.env.example`; real values live in `.env.local` (gitignored).
+Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad code paths run in dev, CI, Jest, and Maestro: `src/lib/ads` never even evaluates the ads library. The native SDK is still linked, and it crashes at launch without an app ID, so `app.config.js` falls back to Google's sample iOS app ID when `EXPO_PUBLIC_ADMOB_IOS_APP_ID` is unset. Release builds must set the real one. Android is out of scope for v1; the plugin warns that no `androidAppId` is set. See `.env.example`; real values live in `.env.local` (gitignored).
 
 ## Native-module note
 
