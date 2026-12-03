@@ -1,0 +1,43 @@
+import { Text, View } from 'react-native'
+
+import {
+  DamageLine,
+  RoundAnswers,
+  type RoundSummaryProps,
+} from '@/components/match/round-summary'
+import { Button } from '@/components/ui/button'
+import { AppText } from '@/components/ui/text'
+import { useArmed } from '@/hooks/useArmed'
+
+export interface MatchRevealProps extends RoundSummaryProps {
+  readonly onNext: () => void
+}
+
+/** The round's result: target, both answers, the winner and the damage dealt. */
+export function MatchReveal({
+  names,
+  result,
+  onNext,
+}: MatchRevealProps): React.JSX.Element {
+  // Next round sits where the tap pad was: an extra tap must not skip this.
+  const armed = useArmed()
+  return (
+    <View className="w-full max-w-sm items-center gap-6">
+      <AppText variant="label">{`Target ${result.target}`}</AppText>
+      <RoundAnswers names={names} result={result} />
+      {result.winner === null ? (
+        <Text className="text-lg font-semibold text-muted-foreground dark:text-muted-foreground-dark">
+          Tie — no damage
+        </Text>
+      ) : (
+        <View className="items-center gap-1">
+          <Text className="text-lg font-semibold text-accent dark:text-accent-dark">
+            {`${names[result.winner]} wins the round`}
+          </Text>
+          <DamageLine result={result} />
+        </View>
+      )}
+      <Button label="Next round" onPress={armed ? onNext : undefined} />
+    </View>
+  )
+}

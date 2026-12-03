@@ -4,6 +4,7 @@ import { View, type PressableProps } from 'react-native'
 import { BpmPicker } from '@/components/match/bpm-picker'
 import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
+import { useArmed } from '@/hooks/useArmed'
 import {
   useTapTempo,
   type TapTempo,
@@ -57,6 +58,9 @@ export function HumanTurn({
     onComplete: onSubmit,
   })
   const playback = useTempoPlaybackImpl()
+  // P2's Ready appears under the tap pad P1 just used: a fifth tap must not
+  // press it. Every handoff arms the same way.
+  const armed = useArmed()
 
   if (!revealed) {
     return (
@@ -65,7 +69,10 @@ export function HumanTurn({
         <AppText variant="muted" className="text-center">
           {`Other player, look away. Press Ready when ${player} is set.`}
         </AppText>
-        <Button label="Ready" onPress={() => setRevealed(true)} />
+        <Button
+          label="Ready"
+          onPress={armed ? () => setRevealed(true) : undefined}
+        />
       </View>
     )
   }

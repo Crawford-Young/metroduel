@@ -20,6 +20,12 @@ Expo SDK 57 (RN 0.86, React 19.2), TypeScript strict, Expo Router (file-based, `
 
 Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad code paths run in dev, CI, Jest, and Maestro: `src/lib/ads` never even evaluates the ads library. The native SDK is still linked, and it crashes at launch without an app ID, so `app.config.js` falls back to Google's sample iOS app ID when `EXPO_PUBLIC_ADMOB_IOS_APP_ID` is unset. Release builds must set the real one. Android is out of scope for v1; the plugin warns that no `androidAppId` is set. See `.env.example`; real values live in `.env.local` (gitignored).
 
+## Match loop
+
+- `src/lib/match/loop.ts` layers MetroDuel's meta on the ported `duelReducer` without editing it: per-match damage tallies (HP actually removed, so overkill is capped) and the solo-only **Second Wind** (`REVIVE`, once per match: player 1 back on `REVIVE_HP` at the reveal of the lost round). `useMatchLoop` records each finished match exactly once. While a Second Wind is on offer, the match is recorded only when the player leaves it or when the revived match ends.
+- Ads: one app-level instance (`appAds` in `src/lib/ads/app-ads.ts`), started from the root layout and passed to `MatchScreen` as a prop (tests pass a fake). Second Wind is offered only when ads are on and the latest consent snapshot allows requests. The post-match interstitial plays on every `INTERSTITIAL_EVERY_N_MATCHES`th exit from the victory screen, and navigation waits for it.
+- Buttons that appear where the tap pad was (handoff Ready, Next round, the victory actions) ignore presses for `ARMING_DELAY_MS` (`useArmed`).
+
 ## Native-module note
 
 `react-native-mmkv`, `react-native-audio-api`, and `react-native-google-mobile-ads` are native modules. **Expo Go cannot run them** — all device QA uses an EAS dev build (`eas build --profile development`) or a local prebuild. Unit tests mock these modules: `jest.setup.ts` stubs the `react-native-nitro-modules` bridge, and `react-native-mmkv` then serves its own in-memory mock under Jest.
@@ -31,7 +37,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - Jest coverage is enforced at 100% (branches/functions/lines/statements) scoped to `src/lib/**` and `src/hooks/**`.
 - Conventional Commits (commitlint + husky). Co-Authored-By trailer on every commit.
 - Theme: dark-first, light supported. Semantic colour tokens live in `src/theme/colors.json` (a light `DEFAULT` and a `dark` shade each), fed into `tailwind.config.js`; pair them as `bg-x dark:bg-x-dark`. The primitives in `src/components/ui/` (`AppText`, `Button`, `Choice`, `Screen`) hold the pairings, so screens rarely spell colours out.
-- Screens never import native-backed hooks (`useTempoPlayback`) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
+- Screens never import native-backed hooks (`useTempoPlayback`) or app singletons (`appAds`, the meta store) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`, `ads`, `onRecord`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
 
 ## Setup and CI
 
