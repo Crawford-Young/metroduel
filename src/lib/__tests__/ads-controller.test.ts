@@ -248,7 +248,27 @@ describe('consent', () => {
     expect(ads.canShowAds()).toBe(false)
   })
 
-  it('lets the latest user action win over a slower earlier consent flow', async () => {
+  // Both native flows read the shared UMP consent state when they complete, so
+  // whichever finishes last carries the newest answer, whatever the call order.
+  it('lets a privacy-form revoke beat a start() that began later but finished first', async () => {
+    let finishForm: (snapshot: ConsentSnapshot) => void = () => undefined
+    const sdk = fakeSdk({
+      showPrivacyOptions: jest.fn(
+        () => new Promise<ConsentSnapshot>((resolve) => (finishForm = resolve)),
+      ),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    const form = ads.openPrivacyOptions()
+    await flush()
+    expect(await ads.start()).toEqual(ALLOWED)
+    expect(ads.canShowAds()).toBe(true)
+    // The user revokes in the form that was already open.
+    finishForm(DENIED)
+    expect(await form).toEqual(DENIED)
+    expect(ads.canShowAds()).toBe(false)
+  })
+
+  it('lets a start() that finishes last win over a privacy form opened after it', async () => {
     let finishGather: (snapshot: ConsentSnapshot) => void = () => undefined
     const sdk = fakeSdk({
       gatherConsent: jest.fn(
@@ -260,26 +280,50 @@ describe('consent', () => {
     const ads = createAdsController(ON, async () => sdk)
     const started = ads.start()
     await flush()
-    // The user revokes in the privacy form while launch consent is pending.
     expect(await ads.openPrivacyOptions()).toEqual(DENIED)
+    // Launch consent completes afterwards, reading the newer shared state.
     finishGather(ALLOWED)
-    expect(await started).toEqual(DENIED)
-    expect(ads.canShowAds()).toBe(false)
-    expect(sdk.initialize).not.toHaveBeenCalled()
+    expect(await started).toEqual(ALLOWED)
+    expect(ads.canShowAds()).toBe(true)
+    expect(sdk.initialize).toHaveBeenCalledTimes(1)
   })
 
-  it('lets a later start() win over a slower earlier privacy form', async () => {
-    let finishForm: (snapshot: ConsentSnapshot) => void = () => undefined
+  it('keeps a slower flow result when a flow called after it fails', async () => {
+    let finishGather: (snapshot: ConsentSnapshot) => void = () => undefined
+    const sdk = fakeSdk({
+      gatherConsent: jest.fn(
+        () =>
+          new Promise<ConsentSnapshot>((resolve) => (finishGather = resolve)),
+      ),
+      showPrivacyOptions: jest.fn(async () => {
+        throw new Error('form failed')
+      }),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    const started = ads.start()
+    await flush()
+    // A failed flow reports the last known state and writes nothing.
+    expect(await ads.openPrivacyOptions()).toEqual(NO_CONSENT)
+    finishGather(ALLOWED)
+    expect(await started).toEqual(ALLOWED)
+    expect(ads.canShowAds()).toBe(true)
+  })
+
+  it('keeps a settled result when a flow that finishes after it fails', async () => {
+    let failForm: (error: Error) => void = () => undefined
     const sdk = fakeSdk({
       showPrivacyOptions: jest.fn(
-        () => new Promise<ConsentSnapshot>((resolve) => (finishForm = resolve)),
+        () =>
+          new Promise<ConsentSnapshot>(
+            (_resolve, reject) => (failForm = reject),
+          ),
       ),
     })
     const ads = createAdsController(ON, async () => sdk)
     const form = ads.openPrivacyOptions()
     await flush()
-    await ads.start()
-    finishForm(DENIED)
+    expect(await ads.start()).toEqual(ALLOWED)
+    failForm(new Error('form failed'))
     expect(await form).toEqual(ALLOWED)
     expect(ads.canShowAds()).toBe(true)
   })
