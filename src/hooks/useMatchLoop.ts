@@ -21,11 +21,17 @@ export interface UseMatchLoopOptions {
   readonly opponent: Opponent
   /** Called exactly once per finished match (the meta store's recordMatch). */
   readonly onRecord: (record: MatchRecord) => void
+  /**
+   * Called once with a solo defeat when the Second Wind is offered, so it
+   * outlives a killed app (the meta store's setPendingMatch). onRecord later
+   * replaces it with the match's final result.
+   */
+  readonly onPending?: (record: MatchRecord) => void
   /** Whether a rewarded ad can be shown right now. */
   readonly canShowAds: () => boolean
   /** Drives the targets; must be a stable reference. */
   readonly rng?: () => number
-  /** Clock for the record's endedAt. */
+  /** Clock for the record's endedAt, read when the match ends. */
   readonly now?: () => number
 }
 
@@ -46,14 +52,16 @@ export interface MatchLoop {
 /**
  * One match, from player 1's first turn to the end, with MetroDuel's meta on
  * top of the ported duel engine. A finished match is recorded as soon as it is
- * final; while a Second Wind is on offer it isn't yet, so it is recorded when
- * the player leaves it (finish, rematch or unmount) or when the revived match
- * ends.
+ * final. A defeat with a Second Wind on offer isn't final yet: it goes to
+ * onPending at once, and stays the match's result until a revived match ends.
+ * If the player leaves first (finish, rematch or unmount), the defeat is what
+ * gets recorded.
  */
 export function useMatchLoop({
   mode,
   opponent,
   onRecord,
+  onPending,
   canShowAds,
   rng = Math.random,
   now = Date.now,
@@ -68,21 +76,35 @@ export function useMatchLoop({
         target: randomTarget(rng),
       }),
   )
+  /** This match's record, stamped when it reaches victory; null while on. */
+  const ended = useRef<MatchRecord | null>(null)
+  /** The defeat handed to onPending, if a Second Wind was offered. */
+  const pending = useRef<MatchRecord | null>(null)
   const recorded = useRef(false)
 
   const finish = useCallback(() => {
-    const record = matchRecord(loop, opponent, now())
+    const record = ended.current ?? pending.current
     if (record === null || recorded.current) return
     recorded.current = true
     onRecord(record)
-  }, [loop, opponent, now, onRecord])
+  }, [onRecord])
 
   const secondWindOffered =
     opponent !== 'hotseat' && canRevive(loop) && canShowAds()
 
   useEffect(() => {
+    ended.current =
+      loop.duel.phase === 'victory'
+        ? (ended.current ?? matchRecord(loop, opponent, now()))
+        : null
+    const record = ended.current
+    if (record === null) return
     if (!secondWindOffered) finish()
-  }, [secondWindOffered, finish])
+    else if (pending.current === null) {
+      pending.current = record
+      onPending?.(record)
+    }
+  }, [loop, opponent, now, secondWindOffered, finish, onPending])
 
   const finishOnUnmount = useEffectEvent(finish)
   useEffect(() => () => finishOnUnmount(), [])
@@ -98,6 +120,8 @@ export function useMatchLoop({
   const rematch = useCallback(() => {
     finish()
     recorded.current = false
+    ended.current = null
+    pending.current = null
     dispatch({ type: 'REMATCH', target: randomTarget(rng) })
   }, [finish, rng])
   const revive = useCallback(() => dispatch({ type: 'REVIVE' }), [])

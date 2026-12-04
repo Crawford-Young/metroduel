@@ -115,6 +115,88 @@ describe('createMetaStore', () => {
   })
 })
 
+const loss: MatchRecord = {
+  mode: 'tap',
+  opponent: 'rookie',
+  winner: 1,
+  rounds: 1,
+  damageDealt: 0,
+  damageTaken: 160,
+  endedAt: 7,
+}
+
+describe('createMetaStore — pending match', () => {
+  /** A store on a solo streak of 1, with `loss` pending. */
+  function streakWithPendingLoss(): {
+    readonly storage: ReturnType<typeof memoryStorage>
+    readonly store: ReturnType<typeof createMetaStore>
+  } {
+    const storage = memoryStorage()
+    const store = createMetaStore(storage)
+    store.getState().recordMatch(win)
+    store.getState().setPendingMatch(loss)
+    return { storage, store }
+  }
+
+  async function relaunch(
+    storage: StateStorage,
+  ): Promise<ReturnType<typeof createMetaStore>> {
+    const store = createMetaStore(storage)
+    await store.persist.rehydrate()
+    return store
+  }
+
+  it('persists a pending match without counting it yet', () => {
+    const { storage, store } = streakWithPendingLoss()
+    expect(store.getState().pendingMatch).toEqual(loss)
+    expect(store.getState().stats.soloStreak).toBe(1)
+    expect(store.getState().stats.tiers.rookie.losses).toBe(0)
+    const saved = JSON.parse(storage.data.get(META_STORE_KEY) ?? '{}')
+    expect(saved.state.pendingMatch).toEqual(loss)
+  })
+
+  it('counts a pending match on relaunch, exactly once', async () => {
+    const { storage } = streakWithPendingLoss()
+    const second = await relaunch(storage)
+    expect(second.getState().pendingMatch).toBeUndefined()
+    expect(second.getState().stats).toMatchObject({
+      matchesPlayed: 2,
+      soloStreak: 0,
+      bestSoloStreak: 1,
+      recent: [loss, win],
+    })
+    expect(second.getState().stats.tiers.rookie).toEqual({ wins: 1, losses: 1 })
+
+    // Relaunching again before anything is written still counts it once...
+    const third = await relaunch(storage)
+    expect(third.getState().stats).toEqual(second.getState().stats)
+    // ...and the next write stores it as counted, with nothing pending.
+    third.getState().updateSettings({ sound: false })
+    const saved = JSON.parse(storage.data.get(META_STORE_KEY) ?? '{}')
+    expect(saved.state.pendingMatch).toBeUndefined()
+    expect(saved.state.stats.matchesPlayed).toBe(2)
+    expect((await relaunch(storage)).getState().stats).toEqual(
+      second.getState().stats,
+    )
+  })
+
+  it('replaces a pending match with the final record', async () => {
+    const { storage, store } = streakWithPendingLoss()
+    store.getState().recordMatch(win)
+    expect(store.getState().pendingMatch).toBeUndefined()
+    expect(store.getState().stats).toMatchObject({
+      matchesPlayed: 2,
+      soloStreak: 2,
+      recent: [win, win],
+    })
+    const saved = JSON.parse(storage.data.get(META_STORE_KEY) ?? '{}')
+    expect(Object.keys(saved.state).sort()).toEqual(['settings', 'stats'])
+    expect((await relaunch(storage)).getState().stats).toEqual(
+      store.getState().stats,
+    )
+  })
+})
+
 describe('mergePersisted', () => {
   it('fills settings and tiers added after the data was saved', async () => {
     const storage = memoryStorage()
@@ -136,6 +218,15 @@ describe('mergePersisted', () => {
     })
     expect(store.getState().stats.matchesPlayed).toBe(3)
     expect(store.getState().stats.tiers).toEqual(emptyStats().tiers)
+    expect(store.getState().pendingMatch).toBeUndefined()
+  })
+
+  it('folds a saved pending match into the stats', () => {
+    const current = createMetaStore(memoryStorage()).getState()
+    const merged = mergePersisted({ pendingMatch: loss }, current)
+    expect(merged.pendingMatch).toBeUndefined()
+    expect(merged.stats.recent).toEqual([loss])
+    expect(merged.stats.tiers.rookie.losses).toBe(1)
   })
 
   it('keeps defaults when the saved blob has no state', () => {

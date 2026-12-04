@@ -35,6 +35,8 @@ interface MatchServices {
   readonly onExit: () => void
   /** Stores a finished match (the meta store's recordMatch). */
   readonly onRecord: (record: MatchRecord) => void
+  /** Stores a defeat while the Second Wind is on offer (setPendingMatch). */
+  readonly onPending?: (record: MatchRecord) => void
   readonly ads: MatchAds
   /** The playback hook (useTempoPlayback in the app), injected for tests. */
   readonly useTempoPlaybackImpl: () => TempoPlayback
@@ -87,6 +89,7 @@ function MatchPlay({
   config,
   onExit,
   onRecord,
+  onPending,
   ads,
   useTempoPlaybackImpl,
   rng,
@@ -97,6 +100,7 @@ function MatchPlay({
     mode: config.mode,
     opponent,
     onRecord,
+    onPending,
     canShowAds: ads.canShowAds,
     rng,
     now,

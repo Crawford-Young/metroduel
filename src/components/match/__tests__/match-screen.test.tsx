@@ -369,6 +369,31 @@ describe('MatchScreen — solo', () => {
     })
   })
 
+  it('hands the defeat to onPending while the Second Wind is on offer', async () => {
+    const onPending = jest.fn<void, [MatchRecord]>()
+    const { onRecord } = await renderScreen({
+      ads: fakeAds({ canShow: true }),
+      onPending,
+    })
+    await press('Start Match')
+    await soloRound(OFF_160)
+
+    expect(
+      screen.getByRole('button', { name: 'Second Wind' }),
+    ).toBeOnTheScreen()
+    expect(onRecord).not.toHaveBeenCalled()
+    expect(onPending).toHaveBeenCalledTimes(1)
+    expect(onPending).toHaveBeenCalledWith({
+      mode: 'tap',
+      opponent: 'rookie',
+      winner: 1,
+      rounds: 1,
+      damageDealt: 0,
+      damageTaken: STARTING_HP,
+      endedAt: NOW,
+    })
+  })
+
   it('revives the player after a rewarded ad, and records only the final end', async () => {
     const ads = fakeAds({ canShow: true, reward: true })
     const { onRecord } = await renderScreen({ ads })

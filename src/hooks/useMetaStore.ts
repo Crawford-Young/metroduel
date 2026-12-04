@@ -38,12 +38,24 @@ function definedSettings(patch: Partial<MetaSettings>): Partial<MetaSettings> {
 export interface MetaState {
   readonly stats: MetaStats
   readonly settings: MetaSettings
+  /**
+   * A finished match whose final result may still change (a defeat with a
+   * Second Wind on offer or under way). Not in the stats yet: recordMatch
+   * replaces it, and a relaunch counts it.
+   */
+  readonly pendingMatch?: MatchRecord
+  /** Counts a finished match, replacing any pending one. */
   readonly recordMatch: (match: MatchRecord) => void
+  readonly setPendingMatch: (match: MatchRecord) => void
   readonly updateSettings: (patch: Partial<MetaSettings>) => void
   readonly resetStats: () => void
 }
 
-export type PersistedMeta = Pick<MetaState, 'stats' | 'settings'>
+/** pendingMatch is optional, so blobs saved before it existed load unchanged. */
+export type PersistedMeta = Pick<
+  MetaState,
+  'stats' | 'settings' | 'pendingMatch'
+>
 
 export type MetaStore = UseBoundStore<
   Mutate<StoreApi<MetaState>, [['zustand/persist', PersistedMeta]]>
@@ -52,7 +64,10 @@ export type MetaStore = UseBoundStore<
 /**
  * Lays persisted data over today's defaults one level deep, so a settings key
  * or AI tier added in a later release gets its default instead of vanishing,
- * and a partial or malformed blob can't leave stats.tiers undefined.
+ * and a partial or malformed blob can't leave stats.tiers undefined. A saved
+ * pending match is counted here: the app was closed before its result was
+ * final, so the result it had stands. The stored stats never include it, so
+ * counting it at every load until the next write still counts it once.
  */
 export function mergePersisted(
   persisted: unknown,
@@ -60,14 +75,16 @@ export function mergePersisted(
 ): MetaState {
   const saved = (persisted ?? {}) as Partial<PersistedMeta>
   const savedStats = saved.stats ?? current.stats
+  const stats: MetaStats = {
+    ...current.stats,
+    ...savedStats,
+    tiers: { ...current.stats.tiers, ...savedStats.tiers },
+  }
   return {
     ...current,
     settings: { ...current.settings, ...saved.settings },
-    stats: {
-      ...current.stats,
-      ...savedStats,
-      tiers: { ...current.stats.tiers, ...savedStats.tiers },
-    },
+    stats: saved.pendingMatch ? recordMatch(stats, saved.pendingMatch) : stats,
+    pendingMatch: undefined,
   }
 }
 
@@ -78,7 +95,11 @@ export function createMetaStore(storage: StateStorage): MetaStore {
         stats: emptyStats(),
         settings: DEFAULT_SETTINGS,
         recordMatch: (match) =>
-          set((state) => ({ stats: recordMatch(state.stats, match) })),
+          set((state) => ({
+            stats: recordMatch(state.stats, match),
+            pendingMatch: undefined,
+          })),
+        setPendingMatch: (match) => set({ pendingMatch: match }),
         updateSettings: (patch) =>
           set((state) => ({
             settings: { ...state.settings, ...definedSettings(patch) },
@@ -89,10 +110,10 @@ export function createMetaStore(storage: StateStorage): MetaStore {
         name: META_STORE_KEY,
         version: META_SCHEMA_VERSION,
         storage: createJSONStorage(() => storage),
-        partialize: (state): PersistedMeta => ({
-          stats: state.stats,
-          settings: state.settings,
-        }),
+        partialize: ({ stats, settings, pendingMatch }): PersistedMeta =>
+          pendingMatch
+            ? { stats, settings, pendingMatch }
+            : { stats, settings },
         merge: mergePersisted,
       },
     ),
