@@ -20,6 +20,9 @@ import { emptyStats, type MatchRecord } from '@/lib/meta/stats'
 // answers sit at their largest low miss, clamped to 40: the AI is always exact.
 const lowRng = (): number => 0
 const NOW = 1_750_000_000_000
+// The first test in the file pays the one-off cold render cost (~2.5 s locally,
+// ~5x that on a CI runner), so it gets headroom over Jest's 5 s default.
+const COLD_START_TIMEOUT_MS = 30_000
 
 // Tap intervals (ms) against the 40 BPM target.
 const EXACT = 1500 // 40 BPM
@@ -132,34 +135,38 @@ beforeEach(() => jest.useFakeTimers())
 afterEach(() => jest.useRealTimers())
 
 describe('MatchScreen — hot-seat', () => {
-  it('hands the phone over before each turn and reveals the round', async () => {
-    await startHotSeat()
+  it(
+    'hands the phone over before each turn and reveals the round',
+    async () => {
+      await startHotSeat()
 
-    expect(screen.getByText("P1's turn")).toBeOnTheScreen()
-    expect(screen.queryByText('Tap this tempo')).toBeNull()
-    await pressArmed('Ready')
-    await tapFour(EXACT)
+      expect(screen.getByText("P1's turn")).toBeOnTheScreen()
+      expect(screen.queryByText('Tap this tempo')).toBeNull()
+      await pressArmed('Ready')
+      await tapFour(EXACT)
 
-    expect(screen.getByText("P2's turn")).toBeOnTheScreen()
-    await pressArmed('Ready')
-    await tapFour(OFF_40)
+      expect(screen.getByText("P2's turn")).toBeOnTheScreen()
+      await pressArmed('Ready')
+      await tapFour(OFF_40)
 
-    expect(screen.getByText('P1 wins the round')).toBeOnTheScreen()
-    expect(screen.getByText('Target 40')).toBeOnTheScreen()
-    expect(screen.getByText('P1 40 · off 0')).toBeOnTheScreen()
-    expect(screen.getByText('P2 80 · off 40')).toBeOnTheScreen()
-    expect(screen.getByText('40 gap × 1 = 40 damage')).toBeOnTheScreen()
-    expect(health('P2')).toHaveAccessibilityValue({ now: STARTING_HP - 40 })
-    expect(
-      screen.getByRole('progressbar', {
-        name: /^P1 health, multiplier times 2/,
-      }),
-    ).toBeOnTheScreen()
+      expect(screen.getByText('P1 wins the round')).toBeOnTheScreen()
+      expect(screen.getByText('Target 40')).toBeOnTheScreen()
+      expect(screen.getByText('P1 40 · off 0')).toBeOnTheScreen()
+      expect(screen.getByText('P2 80 · off 40')).toBeOnTheScreen()
+      expect(screen.getByText('40 gap × 1 = 40 damage')).toBeOnTheScreen()
+      expect(health('P2')).toHaveAccessibilityValue({ now: STARTING_HP - 40 })
+      expect(
+        screen.getByRole('progressbar', {
+          name: /^P1 health, multiplier times 2/,
+        }),
+      ).toBeOnTheScreen()
 
-    await pressArmed('Next round')
-    expect(screen.getByText("P1's turn")).toBeOnTheScreen()
-    expect(screen.getByText('Round 2')).toBeOnTheScreen()
-  })
+      await pressArmed('Next round')
+      expect(screen.getByText("P1's turn")).toBeOnTheScreen()
+      expect(screen.getByText('Round 2')).toBeOnTheScreen()
+    },
+    COLD_START_TIMEOUT_MS,
+  )
 
   it('calls a tie when both players miss by the same amount', async () => {
     await startHotSeat()
