@@ -19,9 +19,11 @@ jest.mock('react-native-audio-api', () => ({
 }))
 
 let mockCurrentTime = 0
+let currentTimeReads = 0
 function makeMockCtx() {
   return {
     get currentTime() {
+      currentTimeReads += 1
       return mockCurrentTime
     },
     state: 'running' as ContextState,
@@ -48,6 +50,7 @@ let mockCtx: ReturnType<typeof makeMockCtx>
 beforeEach(() => {
   jest.useFakeTimers()
   mockCurrentTime = 0
+  currentTimeReads = 0
   mockCtx = makeMockCtx()
   jest.mocked(AudioContext).mockImplementation(function () {
     return mockCtx as unknown as AudioContext
@@ -138,8 +141,10 @@ describe('useTempoPlayback', () => {
     await act(() => result.current.play(90, 1))
     await act(() => unmount())
     expect(mockCtx.close).toHaveBeenCalledTimes(1)
-    // close() rejected, so the session is left alone.
-    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+    // close() rejects only for an already-closed context, so the engine is
+    // down either way: the holder still releases rather than pinning the
+    // session active for good.
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledWith(false)
   })
 
   it('releases the audio session once the context has closed', async () => {
@@ -158,5 +163,102 @@ describe('useTempoPlayback', () => {
     const { unmount } = await renderHook(() => useTempoPlayback())
     await act(() => unmount())
     expect(AudioContext).not.toHaveBeenCalled()
+    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+  })
+
+  // MetroDuel additions (#38): the session is process-global, so hook
+  // instances share it through one ref-counted owner.
+  it('keeps the session active while another instance still holds it', async () => {
+    const contexts: ReturnType<typeof makeMockCtx>[] = []
+    jest.mocked(AudioContext).mockImplementation(function () {
+      const ctx = makeMockCtx()
+      contexts.push(ctx)
+      return ctx as unknown as AudioContext
+    })
+    const first = await renderHook(() => useTempoPlayback())
+    const second = await renderHook(() => useTempoPlayback())
+    await act(() => first.result.current.play(120, 1))
+    await act(() => second.result.current.play(120, 1))
+
+    await act(() => first.unmount())
+    expect(contexts[0].close).toHaveBeenCalledTimes(1)
+    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+
+    await act(() => second.unmount())
+    expect(contexts[1].close).toHaveBeenCalledTimes(1)
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledWith(false)
+  })
+
+  it('does not let a closing instance deactivate a newer one that started meanwhile', async () => {
+    // A stack replace: the old screen's cleanup starts closing its context,
+    // then the new screen auto-plays before that close has finished.
+    let finishClose: () => void = () => undefined
+    const closing = makeMockCtx()
+    closing.close.mockReturnValueOnce(
+      new Promise<undefined>((resolve) => {
+        finishClose = () => resolve(undefined)
+      }),
+    )
+    mockCtx = closing
+    const old = await renderHook(() => useTempoPlayback())
+    await act(() => old.result.current.play(120, 1))
+    await act(() => old.unmount())
+
+    mockCtx = makeMockCtx()
+    const next = await renderHook(() => useTempoPlayback())
+    await act(() => next.result.current.play(120, 4))
+    await act(async () => finishClose())
+
+    expect(closing.close).toHaveBeenCalledTimes(1)
+    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+
+    await act(() => next.unmount())
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores play() after unmount: no context, no session', async () => {
+    const { result, unmount } = await renderHook(() => useTempoPlayback())
+    const stalePlay = result.current.play
+    await act(() => unmount())
+
+    stalePlay(120, 4)
+
+    expect(AudioContext).not.toHaveBeenCalled()
+    expect(AudioManager.setSystemOptions).not.toHaveBeenCalled()
+    expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+  })
+
+  it('reads currentTime once per play and schedules every beat from it', async () => {
+    mockCurrentTime = 2
+    const tick = 0.003
+    Object.defineProperty(mockCtx, 'currentTime', {
+      get() {
+        currentTimeReads += 1
+        // The clock advances a render quantum between reads.
+        return mockCurrentTime + (currentTimeReads - 1) * tick
+      },
+    })
+    const { result } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(120, 4))
+    expect(currentTimeReads).toBe(1)
+    const starts = mockCtx.createOscillator.mock.results.map(
+      (r) => r.value.start.mock.calls[0][0] as number,
+    )
+    expect(starts).toEqual([2, 2.5, 3, 3.5])
+  })
+
+  it('releases its claim and rethrows when the context fails to open', async () => {
+    jest.mocked(AudioContext).mockImplementationOnce(function () {
+      throw new Error('engine unavailable')
+    })
+    const { result } = await renderHook(() => useTempoPlayback())
+    expect(() => result.current.play(120, 1)).toThrow('engine unavailable')
+
+    // The failed claim was dropped: the next open re-applies the policy, as
+    // only the first holder does.
+    await act(() => result.current.play(120, 1))
+    expect(AudioManager.setSystemOptions).toHaveBeenCalledTimes(2)
+    expect(mockCtx.createOscillator).toHaveBeenCalledTimes(1)
   })
 })
