@@ -142,30 +142,38 @@ export function createAdsController(
     return initializing
   }
 
-  /** Consent can go down as well as up; ads stop as soon as it is withdrawn. */
-  const settle = async (
-    next: ConsentSnapshot,
-    live: AdsSdk,
-  ): Promise<ConsentSnapshot> => {
-    consent = next
-    if (next.canRequestAds) await ensureInitialized(live)
-    return next
-  }
+  /**
+   * What callers see: consent as last settled, except that ads are reported
+   * unavailable while init has not succeeded, so a screen never offers an ad
+   * (Second Wind) that cannot be shown.
+   */
+  const snapshot = (): ConsentSnapshot =>
+    consent.canRequestAds && !initialized
+      ? { ...consent, canRequestAds: false }
+      : consent
 
-  const withSdk = async (
-    run: (live: AdsSdk) => Promise<ConsentSnapshot>,
+  /**
+   * Consent can go down as well as up; ads stop as soon as it is withdrawn.
+   * Overlapping flows (launch consent and the privacy form) each read the
+   * shared UMP state when they complete, so the one that finishes last holds
+   * the newest answer and wins, whatever order they were called in. A failed
+   * flow writes nothing and resolves to the last known state.
+   */
+  const settle = async (
+    ask: (live: AdsSdk) => Promise<ConsentSnapshot>,
   ): Promise<ConsentSnapshot> => {
     try {
-      return await run(await getSdk())
+      const live = await getSdk()
+      consent = await ask(live)
+      if (consent.canRequestAds) await ensureInitialized(live)
     } catch {
-      return consent
+      // SDK, consent or init failure: fall through to the last known state.
     }
+    return snapshot()
   }
 
   const start = (): Promise<ConsentSnapshot> => {
-    starting ??= withSdk(async (live) =>
-      settle(await live.gatherConsent(), live),
-    ).finally(() => {
+    starting ??= settle((live) => live.gatherConsent()).finally(() => {
       starting = null
     })
     return starting
@@ -189,8 +197,7 @@ export function createAdsController(
     enabled: true,
     canShowAds,
     start,
-    openPrivacyOptions: () =>
-      withSdk(async (live) => settle(await live.showPrivacyOptions(), live)),
+    openPrivacyOptions: () => settle((live) => live.showPrivacyOptions()),
     showInterstitial: async () =>
       (
         await showFullScreen((live) =>

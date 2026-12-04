@@ -81,7 +81,10 @@ describe('createAppAds — can ads be shown', () => {
       },
     })
     const ads = createAppAds(createAdsController(ON, async () => failing))
-    await expect(ads.start()).resolves.toEqual(ALLOWED)
+    await expect(ads.start()).resolves.toEqual({
+      ...ALLOWED,
+      canRequestAds: false,
+    })
     expect(ads.canShowAds()).toBe(false)
   })
 
