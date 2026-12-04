@@ -328,6 +328,27 @@ describe('consent', () => {
     expect(ads.canShowAds()).toBe(true)
   })
 
+  it('returns the shared consent at return time, not its own native result', async () => {
+    let finishInit: () => void = () => undefined
+    const sdk = fakeSdk({
+      gatherConsent: jest.fn(async () => ALLOWED),
+      showPrivacyOptions: jest.fn(async () => DENIED),
+      initialize: jest.fn(
+        () => new Promise<void>((resolve) => (finishInit = resolve)),
+      ),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    // start() is allowed by its own native call and waits on init.
+    const started = ads.start()
+    await flush()
+    expect(sdk.initialize).toHaveBeenCalledTimes(1)
+    // Meanwhile the privacy form revokes consent.
+    expect(await ads.openPrivacyOptions()).toEqual(DENIED)
+    finishInit()
+    expect(await started).toEqual(DENIED)
+    expect(ads.canShowAds()).toBe(false)
+  })
+
   it('shows nothing before start() has run', async () => {
     const sdk = fakeSdk()
     const ads = createAdsController(ON, async () => sdk)
