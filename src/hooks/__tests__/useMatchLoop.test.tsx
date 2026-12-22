@@ -330,6 +330,18 @@ describe('useMatchLoop — Second Wind', () => {
     expect(onRecord).toHaveBeenCalledWith(onPending.mock.calls[0][0])
   })
 
+  it('says the defeat stands from the revive until a rematch', async () => {
+    const { current, round } = await defeatedSolo()
+    expect(current().defeatStands).toBe(false)
+    await act(() => current().revive())
+    expect(current().defeatStands).toBe(true)
+
+    await act(() => current().nextRound())
+    await round(TARGET + STARTING_HP, TARGET)
+    await act(() => current().rematch())
+    expect(current().defeatStands).toBe(false)
+  })
+
   it('starts a rematch with nothing pending', async () => {
     const { current, onRecord, onPending, round } = await defeatedSolo()
     await act(() => current().rematch())

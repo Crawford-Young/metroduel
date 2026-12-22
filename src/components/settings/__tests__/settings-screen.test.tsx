@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react-native'
 import { AccessibilityInfo } from 'react-native'
@@ -210,7 +211,9 @@ describe('SettingsScreen — sound reaches guess-mode playback', () => {
         useTempoPlaybackImpl={useMatchPlayback}
       />,
     )
-    await fireEvent.press(screen.getByRole('button', { name: /^Listen/ }))
+    const listen = screen.getByRole('button', { name: /^Listen/ })
+    await waitFor(() => expect(listen).toBeEnabled()) // it arms first
+    await fireEvent.press(listen)
     return play
   }
 

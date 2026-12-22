@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react-native'
-import { AccessibilityInfo } from 'react-native'
+import { AccessibilityInfo, StyleSheet } from 'react-native'
 
 import { AiTurn } from '@/components/match/ai-turn'
 import { AI_TIER_PROFILES } from '@/lib/duel/ai'
@@ -65,6 +65,22 @@ describe('AiTurn', () => {
       expect(pip.props.className).not.toContain('bg-accent')
     }
     expect(screen.queryAllByTestId('pip-pulse')).toHaveLength(pulsing)
+  })
+
+  it('starts each pip after the one before it', async () => {
+    await render(
+      <AiTurn tier="pro" mode="tap" target={120} onSubmit={jest.fn()} />,
+    )
+    // Reanimated keeps animations out of `style`; under Jest it adds this prop.
+    const delays = screen
+      .getAllByTestId('pip-pulse')
+      .map((pip) =>
+        Number(StyleSheet.flatten(pip.props.jestInlineStyle).animationDelay),
+      )
+    expect(delays).toHaveLength(4)
+    for (const [i, delay] of delays.slice(1).entries()) {
+      expect(delay).toBeGreaterThan(delays[i])
+    }
   })
 
   it('neither answers nor keeps a timer going once it is gone', async () => {

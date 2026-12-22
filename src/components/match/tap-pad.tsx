@@ -1,7 +1,7 @@
 import { StyleSheet, View, type PressableProps } from 'react-native'
 import Animated, { type CSSAnimationProperties } from 'react-native-reanimated'
 
-import { Button } from '@/components/ui/button'
+import { ArmedButton } from '@/components/match/armed-button'
 import { useReduceMotion } from '@/hooks/useReduceMotion'
 
 // react-native-web holds onPressIn back 50 ms (and drops it for a quicker tap)
@@ -54,7 +54,7 @@ export function TapPad({ taps, onTap }: TapPadProps): React.JSX.Element {
         </Animated.View>
       ) : null}
       {/* Taps land on press-in: touch-down is the beat, not the release. */}
-      <Button
+      <ArmedButton
         label="Tap"
         onPressIn={onTap}
         className="h-48 w-48"

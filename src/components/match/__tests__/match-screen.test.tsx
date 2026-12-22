@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native'
+import { AccessibilityInfo } from 'react-native'
 
 import { MatchScreen, type MatchAds } from '@/components/match/match-screen'
 import { ARMING_DELAY_MS } from '@/hooks/useArmed'
@@ -51,9 +52,15 @@ function fakeAds({ canShow = false, reward = true } = {}): FakeAds {
   }
 }
 
+/** Lets a freshly shown button arm. */
+function arm(): Promise<void> {
+  return act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
+}
+
 let clock = 0
 /** Four taps `intervalMs` apart; the system clock only moves forward. */
 async function tapFour(intervalMs: number): Promise<void> {
+  await arm()
   const tap = screen.getByRole('button', { name: 'Tap' })
   clock += 10_000
   for (let i = 0; i < 4; i++) {
@@ -66,14 +73,14 @@ async function press(name: string | RegExp, role = 'button'): Promise<void> {
   await fireEvent.press(screen.getByRole(role as 'button', { name }))
 }
 
-/** Lets a freshly shown button arm. */
-function arm(): Promise<void> {
-  return act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
-}
-
 async function pressArmed(name: string | RegExp): Promise<void> {
   await arm()
   await press(name)
+}
+
+async function tapOnce(): Promise<void> {
+  await arm()
+  await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
 }
 
 /** One hot-seat round: both handoffs, then each player's four taps. */
@@ -330,7 +337,7 @@ describe('MatchScreen — leaving mid-match', () => {
   it('keeps the taps so far when the player stays', async () => {
     await renderScreen()
     await press('Start match')
-    await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
+    await tapOnce()
     await press('Exit')
     await press('Stay')
     expect(screen.getByLabelText('1 of 4 taps')).toBeOnTheScreen()
@@ -372,7 +379,7 @@ describe('MatchScreen — solo', () => {
     await press(/Guess the BPM/, 'radio')
     await press('Start match')
 
-    await press('Listen')
+    await pressArmed('Listen')
     expect(playback.play).toHaveBeenCalledWith(40, 8)
     await press('Submit')
 
@@ -492,6 +499,40 @@ describe('MatchScreen — solo', () => {
     expect(screen.getByRole('button', { name: 'Exit' })).toBeEnabled()
   })
 
+  it('warns that leaving a revived match counts as a loss, and records it', async () => {
+    const { onExit, onRecord } = await renderScreen({
+      ads: fakeAds({ canShow: true, reward: true }),
+    })
+    await press('Start match')
+    await soloRound(OFF_160)
+    await pressArmed('Second Wind')
+
+    await press('Exit')
+    expect(screen.getByText('It counts as a loss.')).toBeOnTheScreen()
+    expect(screen.queryByText(/won't be saved/)).toBeNull()
+    await press('Leave')
+    expect(onExit).toHaveBeenCalledTimes(1)
+    await screen.unmount()
+    expect(onRecord).toHaveBeenCalledTimes(1)
+    expect(onRecord.mock.calls[0][0].winner).toBe(1)
+  })
+
+  it('forgets an open question when the match ends under it', async () => {
+    await renderScreen({ ads: fakeAds({ canShow: true, reward: true }) })
+    await press('Start match')
+    await tapFour(OFF_160)
+    await press('Exit')
+    expect(screen.getByText('Leave match?')).toBeOnTheScreen()
+    await act(() =>
+      jest.advanceTimersByTime(AI_TIER_PROFILES.rookie.minThinkMs),
+    )
+    expect(screen.getByText('Match over')).toBeOnTheScreen()
+
+    await pressArmed('Second Wind')
+    expect(screen.getByText('Rookie AI wins the round')).toBeOnTheScreen()
+    expect(screen.queryByText('Leave match?')).toBeNull()
+  })
+
   it('changes nothing when the ad ends without a reward', async () => {
     const ads = fakeAds({ canShow: true, reward: false })
     const { onRecord, onExit } = await renderScreen({ ads })
@@ -596,10 +637,33 @@ describe('MatchScreen at large text', () => {
     expect(inBody().queryByTestId('hud-player-0')).toBeNull()
   })
 
+  it('keeps the leave question open into the reveal, announced once', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockClear() // RN's own mock keeps its calls
+      .mockImplementation(() => undefined)
+    await setFontScale(3.571)
+    await renderScreen()
+    await press('Start match')
+    await tapFour(OFF_40)
+    await press('Exit')
+    await act(() =>
+      jest.advanceTimersByTime(AI_TIER_PROFILES.rookie.minThinkMs),
+    )
+
+    expect(screen.getByText('Rookie AI wins the round')).toBeOnTheScreen()
+    expect(screen.getByText('Leave match?')).toBeOnTheScreen()
+    const asked = announce.mock.calls.filter(([said]) =>
+      said.startsWith('Leave match?'),
+    )
+    expect(asked).toHaveLength(1)
+    announce.mockRestore()
+  })
+
   it('keeps the taps made so far when the text size changes', async () => {
     await startHotSeat()
     await pressArmed('Ready')
-    await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
+    await tapOnce()
 
     await setFontScale(3.571)
 
