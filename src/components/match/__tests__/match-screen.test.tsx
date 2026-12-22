@@ -95,16 +95,21 @@ function health(name: string): ReturnType<typeof screen.getByRole> {
 interface Rendered {
   readonly onExit: jest.Mock
   readonly onRecord: jest.Mock<void, [MatchRecord]>
+  readonly onPending: jest.Mock<void, [MatchRecord]>
   readonly ads: MatchAds
 }
 
 type Overrides = Partial<
-  Omit<React.ComponentProps<typeof MatchScreen>, 'onExit' | 'onRecord'>
+  Omit<
+    React.ComponentProps<typeof MatchScreen>,
+    'onExit' | 'onRecord' | 'onPending'
+  >
 >
 
 async function renderScreen(overrides: Overrides = {}): Promise<Rendered> {
   const onExit = jest.fn()
   const onRecord = jest.fn<void, [MatchRecord]>()
+  const onPending = jest.fn<void, [MatchRecord]>()
   const ads = overrides.ads ?? fakeAds()
   await render(
     <MatchScreen
@@ -116,9 +121,10 @@ async function renderScreen(overrides: Overrides = {}): Promise<Rendered> {
       ads={ads}
       onExit={onExit}
       onRecord={onRecord}
+      onPending={onPending}
     />,
   )
-  return { onExit, onRecord, ads }
+  return { onExit, onRecord, onPending, ads }
 }
 
 async function startHotSeat(overrides: Overrides = {}): Promise<Rendered> {
@@ -352,6 +358,29 @@ describe('MatchScreen — solo', () => {
     expect(ads.showRewarded).not.toHaveBeenCalled()
     expect(onRecord).toHaveBeenCalledTimes(1)
     expect(onRecord).toHaveBeenCalledWith({
+      mode: 'tap',
+      opponent: 'rookie',
+      winner: 1,
+      rounds: 1,
+      damageDealt: 0,
+      damageTaken: STARTING_HP,
+      endedAt: NOW,
+    })
+  })
+
+  it('hands the defeat to onPending while the Second Wind is on offer', async () => {
+    const { onRecord, onPending } = await renderScreen({
+      ads: fakeAds({ canShow: true }),
+    })
+    await press('Start match')
+    await soloRound(OFF_160)
+
+    expect(
+      screen.getByRole('button', { name: 'Second Wind' }),
+    ).toBeOnTheScreen()
+    expect(onRecord).not.toHaveBeenCalled()
+    expect(onPending).toHaveBeenCalledTimes(1)
+    expect(onPending).toHaveBeenCalledWith({
       mode: 'tap',
       opponent: 'rookie',
       winner: 1,

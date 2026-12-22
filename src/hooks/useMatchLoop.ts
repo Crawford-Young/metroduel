@@ -4,6 +4,7 @@ import {
   useEffectEvent,
   useReducer,
   useRef,
+  useState,
 } from 'react'
 
 import { randomTarget } from '@/lib/duel/scoring'
@@ -21,11 +22,17 @@ export interface UseMatchLoopOptions {
   readonly opponent: Opponent
   /** Called exactly once per finished match (the meta store's recordMatch). */
   readonly onRecord: (record: MatchRecord) => void
-  /** Whether a rewarded ad can be shown right now. */
+  /**
+   * Called with a defeat as soon as a Second Wind is offered for it, so it
+   * survives a killed app (the meta store's setPendingMatch). onRecord always
+   * follows unless the app dies first.
+   */
+  readonly onPending: (record: MatchRecord) => void
+  /** Whether a rewarded ad can be shown right now; asked as each answer lands. */
   readonly canShowAds: () => boolean
   /** Drives the targets; must be a stable reference. */
   readonly rng?: () => number
-  /** Clock for the record's endedAt. */
+  /** Clock for the record's endedAt, read when the match ends. */
   readonly now?: () => number
 }
 
@@ -37,7 +44,7 @@ export interface MatchLoop {
   readonly rematch: () => void
   /** Second Wind: player 1 back on REVIVE_HP, at the reveal of the lost round. */
   readonly revive: () => void
-  /** Solo, player 1 just fell, this match's Second Wind is unused and ads can show. */
+  /** Solo, player 1 just fell, this match's Second Wind is unused and ads could show as they fell. */
   readonly secondWindOffered: boolean
   /** Records the finished match unless it already is. Safe to call repeatedly. */
   readonly finish: () => void
@@ -46,14 +53,16 @@ export interface MatchLoop {
 /**
  * One match, from player 1's first turn to the end, with MetroDuel's meta on
  * top of the ported duel engine. A finished match is recorded as soon as it is
- * final; while a Second Wind is on offer it isn't yet, so it is recorded when
- * the player leaves it (finish, rematch or unmount) or when the revived match
- * ends.
+ * final. A defeat with a Second Wind on offer isn't final yet: it goes to
+ * onPending, and stays the match's result until a revived match ends. If the
+ * player leaves before that (finish, rematch or unmount), the defeat is
+ * recorded.
  */
 export function useMatchLoop({
   mode,
   opponent,
   onRecord,
+  onPending,
   canShowAds,
   rng = Math.random,
   now = Date.now,
@@ -68,28 +77,44 @@ export function useMatchLoop({
         target: randomTarget(rng),
       }),
   )
+  // Asked once per answer, not per render: an offer that opened late would
+  // follow a defeat already recorded, and one that closed would strand a revive.
+  const [adsReady, setAdsReady] = useState(false)
+  /** The result to record: set at each victory, and kept through a revive. */
+  const result = useRef<MatchRecord | null>(null)
   const recorded = useRef(false)
 
   const finish = useCallback(() => {
-    const record = matchRecord(loop, opponent, now())
-    if (record === null || recorded.current) return
+    if (result.current === null || recorded.current) return
     recorded.current = true
-    onRecord(record)
-  }, [loop, opponent, now, onRecord])
+    onRecord(result.current)
+  }, [onRecord])
 
   const secondWindOffered =
-    opponent !== 'hotseat' && canRevive(loop) && canShowAds()
+    opponent !== 'hotseat' && canRevive(loop) && adsReady
 
-  useEffect(() => {
-    if (!secondWindOffered) finish()
-  }, [secondWindOffered, finish])
+  const settle = useEffectEvent(() => {
+    // React may re-run the effect after the cleanup below has recorded a
+    // defeat; handing it over as pending again would count it twice.
+    if (recorded.current) return
+    const record = matchRecord(loop, opponent, now())
+    if (record === null) return
+    result.current = record
+    if (secondWindOffered) onPending(record)
+    else finish()
+  })
+  const { phase } = loop.duel
+  useEffect(() => settle(), [phase])
 
   const finishOnUnmount = useEffectEvent(finish)
   useEffect(() => () => finishOnUnmount(), [])
 
   const submit = useCallback(
-    (answer: number) => dispatch({ type: 'SUBMIT', answer }),
-    [],
+    (answer: number) => {
+      setAdsReady(canShowAds())
+      dispatch({ type: 'SUBMIT', answer })
+    },
+    [canShowAds],
   )
   const nextRound = useCallback(
     () => dispatch({ type: 'NEXT_ROUND', target: randomTarget(rng) }),
@@ -98,6 +123,7 @@ export function useMatchLoop({
   const rematch = useCallback(() => {
     finish()
     recorded.current = false
+    result.current = null
     dispatch({ type: 'REMATCH', target: randomTarget(rng) })
   }, [finish, rng])
   const revive = useCallback(() => dispatch({ type: 'REVIVE' }), [])
