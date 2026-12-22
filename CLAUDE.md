@@ -6,7 +6,7 @@ MetroDuel is a standalone iOS rhythm-battle game (Expo / React Native) built fro
 
 ## Stack
 
-Expo SDK 57 (RN 0.86, React 19.2), TypeScript strict, Expo Router (file-based, `src/app/`), NativeWind v4, Zustand, `react-native-mmkv`, `react-native-audio-api`, `react-native-google-mobile-ads`. Jest + React Native Testing Library, Maestro, EAS. pnpm only.
+Expo SDK 57 (RN 0.86, React 19.2), TypeScript strict, Expo Router (file-based, `src/app/`), NativeWind v4, Zustand, `react-native-mmkv`, `react-native-audio-api`, `expo-haptics`, `react-native-google-mobile-ads`. Jest + React Native Testing Library, Maestro, EAS. pnpm only.
 
 ## Deviations from the domain defaults
 
@@ -32,7 +32,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 ## App shell
 
 - The stack has no header: sub-pages draw `PageHeader` (Back + title), and Back is `router.dismissTo('/')` so a deep link still lands on the menu.
-- `settings.sound` reaches playback at the route: `match.tsx` passes `useMatchPlayback` (`withSoundGate` over `useTempoPlayback`), so the match components stay unaware of settings. `settings.haptics` is stored and toggled, but nothing reads it yet (expo-haptics is not installed).
+- `settings.sound` reaches playback at the route: `match.tsx` passes `useMatchPlayback` (`withSoundGate` over `useTempoPlayback`), so the match components stay unaware of settings. `settings.haptics` works the same way: `match.tsx` passes `useTapHaptic`, and `TapPad` fires one light impact per tap, after the tap is timed. Nothing vibrates on beats: JS timers can't stay in step with the scheduled clicks.
 - Consent is gathered by `ads.start()`, called only from the root layout: at launch, and on each return to the menu. Once a flow has succeeded, later calls don't gather again; a failed one (offline launch) is retried on that next return, so a retry only ever starts on the menu (a slow one can still finish over the next screen). The settings screen reads `ads.currentConsent()` for the Privacy options row: it never runs a flow, and waits for the launch call while that is in flight or not yet made.
 - Maestro flows (`.maestro/`) take the bundle identifier as `APP_ID` and run with ads off. Button labels render as written (sentence case, verb first), so flows match them exactly; only the `label` text variant is uppercase and needs a `(?i)` pattern. Rows labelled as one VoiceOver stop (the stats rows) are one element to Maestro too, so flows match the spoken label, not the drawn text.
 
@@ -54,7 +54,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - Fixed-width digits: pass `TABULAR_NUMS` (`src/components/ui/text.tsx`) as a `style`; the `tabular-nums` class does nothing on native.
 - A pill `Choice` only speaks its `hint`, so match setup draws the picked pill's hint under the pair instead and passes that pill none.
 - `src/test-support/`: `native-styles.js` compiles classes with the app's Tailwind config so a test can assert the native style (`min-h-[44px]` really is 44); `appearance.ts` is a fake OS colour scheme; `font-scale.ts` sets the OS text size.
-- Screens never import native-backed hooks (`useTempoPlayback`) or app singletons (`appAds`, the meta store) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`, `ads`, `onRecord`, `onPending`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
+- Screens never import native-backed hooks (`useTempoPlayback`, `useTapHaptic`) or app singletons (`appAds`, the meta store) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`, `useTapHapticImpl`, `ads`, `onRecord`, `onPending`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
 
 ## Setup and CI
 

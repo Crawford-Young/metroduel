@@ -5,6 +5,7 @@ import { MatchScreen } from '@/components/match/match-screen'
 import { Screen } from '@/components/ui/screen'
 import { useMatchPlayback } from '@/hooks/useMatchPlayback'
 import { useMetaStore } from '@/hooks/useMetaStore'
+import { useTapHaptic } from '@/hooks/useTapHaptic'
 import { appAds } from '@/lib/ads/app-ads'
 
 export default function MatchRoute(): React.JSX.Element {
@@ -24,6 +25,7 @@ export default function MatchRoute(): React.JSX.Element {
         onPending={setPendingMatch}
         ads={appAds}
         useTempoPlaybackImpl={useMatchPlayback}
+        useTapHapticImpl={useTapHaptic}
       />
     </Screen>
   )

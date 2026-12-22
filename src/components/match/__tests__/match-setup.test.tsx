@@ -99,6 +99,7 @@ describe('MatchSetup', () => {
           showPostMatchInterstitial: async () => false,
         }}
         useTempoPlaybackImpl={() => ({ play: jest.fn() })}
+        useTapHapticImpl={() => jest.fn()}
       />,
     )
 

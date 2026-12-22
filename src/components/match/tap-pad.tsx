@@ -26,6 +26,8 @@ const PULSE = {
 export interface TapPadProps {
   readonly taps: number
   readonly onTap: () => void
+  /** Touch feedback, fired after onTap so it can't delay the timestamp. */
+  readonly vibrate: () => void
 }
 
 /**
@@ -34,7 +36,11 @@ export interface TapPadProps {
  * pulse is drawn after the tap is timed and animates off the JS thread, so it
  * can't delay a timestamp.
  */
-export function TapPad({ taps, onTap }: TapPadProps): React.JSX.Element {
+export function TapPad({
+  taps,
+  onTap,
+  vibrate,
+}: TapPadProps): React.JSX.Element {
   const still = useReduceMotion()
   return (
     <View className="h-56 w-56 items-center justify-center">
@@ -56,7 +62,10 @@ export function TapPad({ taps, onTap }: TapPadProps): React.JSX.Element {
       {/* Taps land on press-in: touch-down is the beat, not the release. */}
       <ArmedButton
         label="Tap"
-        onPressIn={onTap}
+        onPressIn={() => {
+          onTap()
+          vibrate()
+        }}
         className="h-48 w-48"
         {...IMMEDIATE_PRESS_IN}
       />
