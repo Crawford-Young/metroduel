@@ -15,6 +15,10 @@ import { AI_TIER_PROFILES } from '@/lib/duel/ai'
 import { STARTING_HP } from '@/lib/duel/types'
 import { REVIVE_HP } from '@/lib/match/loop'
 import { emptyStats, type MatchRecord } from '@/lib/meta/stats'
+import { setFontScale } from '@/test-support/font-scale'
+
+// The default text size, not the 2 of RN's Jest preset.
+beforeEach(() => setFontScale(1))
 
 // rng 0 -> every target is the bottom of the range (40 BPM) and the AI's
 // answers sit at their largest low miss, clamped to 40: the AI is always exact.
@@ -117,6 +121,7 @@ async function renderScreen(overrides: Overrides = {}): Promise<Rendered> {
       useTempoPlaybackImpl={fakePlayback}
       rng={lowRng}
       now={() => NOW}
+      onStart={jest.fn()}
       {...overrides}
       ads={ads}
       onExit={onExit}
@@ -151,9 +156,11 @@ describe('MatchScreen — hot-seat', () => {
     await tapFour(OFF_40)
 
     expect(screen.getByText('P1 wins the round')).toBeOnTheScreen()
-    expect(screen.getByText('Target 40')).toBeOnTheScreen()
-    expect(screen.getByText('P1 40 · off 0')).toBeOnTheScreen()
-    expect(screen.getByText('P2 80 · off 40')).toBeOnTheScreen()
+    expect(screen.getByText('Target 40 BPM')).toBeOnTheScreen()
+    expect(
+      screen.getByLabelText('P1, 40 BPM, exact, closest'),
+    ).toBeOnTheScreen()
+    expect(screen.getByLabelText('P2, 80 BPM, 40 too fast')).toBeOnTheScreen()
     expect(screen.getByText('40 gap × 1 = 40 damage')).toBeOnTheScreen()
     expect(health('P2')).toHaveAccessibilityValue({ now: STARTING_HP - 40 })
     expect(
@@ -164,7 +171,7 @@ describe('MatchScreen — hot-seat', () => {
 
     await pressArmed('Next round')
     expect(screen.getByText("P1's turn")).toBeOnTheScreen()
-    expect(screen.getByText('Round 2')).toBeOnTheScreen()
+    expect(screen.getByText('Round 2 · VS')).toBeOnTheScreen()
   })
 
   it('calls a tie when both players miss by the same amount', async () => {
@@ -229,7 +236,7 @@ describe('MatchScreen — hot-seat', () => {
     await pressArmed('Rematch')
 
     expect(screen.getByText("P1's turn")).toBeOnTheScreen()
-    expect(screen.getByText('Round 1')).toBeOnTheScreen()
+    expect(screen.getByText('Round 1 · VS')).toBeOnTheScreen()
     expect(health('P2')).toHaveAccessibilityValue({ now: STARTING_HP })
     expect(onRecord).toHaveBeenCalledTimes(1)
 
@@ -267,7 +274,9 @@ describe('MatchScreen — hot-seat', () => {
     expect(onExit).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Rematch' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Exit' })).toBeDisabled()
-    expect(screen.getByText('Loading ad…')).toBeOnTheScreen()
+    expect(
+      screen.getByText('An ad plays first, then you move on.'),
+    ).toBeOnTheScreen()
 
     await act(async () => finishAd(true))
     expect(onExit).toHaveBeenCalledTimes(1)
@@ -298,13 +307,50 @@ describe('MatchScreen — hot-seat', () => {
   })
 })
 
+describe('MatchScreen — leaving mid-match', () => {
+  it('leaves from any point of a round, recording and showing nothing', async () => {
+    const { onExit, onRecord, ads } = await startHotSeat()
+    // On offer at the handoff, the turn and the reveal.
+    expect(screen.getByRole('button', { name: 'Exit' })).toBeEnabled()
+    await pressArmed('Ready')
+    expect(screen.getByRole('button', { name: 'Exit' })).toBeEnabled()
+    await tapFour(EXACT)
+    await pressArmed('Ready')
+    await tapFour(OFF_40)
+
+    await press('Exit')
+    expect(onExit).not.toHaveBeenCalled()
+    await press('Leave')
+    expect(onExit).toHaveBeenCalledTimes(1)
+    await screen.unmount()
+    expect(onRecord).not.toHaveBeenCalled()
+    expect(ads.showPostMatchInterstitial).not.toHaveBeenCalled()
+  })
+
+  it('keeps the taps so far when the player stays', async () => {
+    await renderScreen()
+    await press('Start match')
+    await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
+    await press('Exit')
+    await press('Stay')
+    expect(screen.getByLabelText('1 of 4 taps')).toBeOnTheScreen()
+  })
+
+  it('keeps Exit out of the stage, away from the pad', async () => {
+    await renderScreen()
+    await press('Start match')
+    const stage = within(screen.getByTestId('match-stage-body'))
+    expect(stage.getAllByRole('button')).toHaveLength(1) // the pad
+  })
+})
+
 describe('MatchScreen — solo', () => {
   it('skips the handoff and lets the AI think, then answer', async () => {
     await renderScreen()
     await press('Start match')
 
     expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull()
-    expect(health('You')).toHaveAccessibilityValue({ now: STARTING_HP })
+    expect(health('Your')).toHaveAccessibilityValue({ now: STARTING_HP })
     expect(health('Rookie AI')).toHaveAccessibilityValue({ now: STARTING_HP })
     await tapFour(OFF_40)
 
@@ -314,8 +360,10 @@ describe('MatchScreen — solo', () => {
     )
 
     expect(screen.getByText('Rookie AI wins the round')).toBeOnTheScreen()
-    expect(screen.getByText('You 80 · off 40')).toBeOnTheScreen()
-    expect(screen.getByText('Rookie AI 40 · off 0')).toBeOnTheScreen()
+    expect(screen.getByLabelText('You, 80 BPM, 40 too fast')).toBeOnTheScreen()
+    expect(
+      screen.getByLabelText('Rookie AI, 40 BPM, exact, closest'),
+    ).toBeOnTheScreen()
   })
 
   it('plays guess mode against the AI', async () => {
@@ -332,7 +380,7 @@ describe('MatchScreen — solo', () => {
     await act(() =>
       jest.advanceTimersByTime(AI_TIER_PROFILES.rookie.minThinkMs),
     )
-    expect(screen.getByText('You 120 · off 80')).toBeOnTheScreen()
+    expect(screen.getByLabelText('You, 120 BPM, 80 too fast')).toBeOnTheScreen()
   })
 
   it('reads its unlocked tiers from the stats it is given', async () => {
@@ -404,10 +452,10 @@ describe('MatchScreen — solo', () => {
 
     expect(ads.showRewarded).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Rookie AI wins the round')).toBeOnTheScreen()
-    expect(health('You')).toHaveAccessibilityValue({ now: REVIVE_HP })
+    expect(health('Your')).toHaveAccessibilityValue({ now: REVIVE_HP })
 
     await pressArmed('Next round')
-    expect(screen.getByText('Round 2')).toBeOnTheScreen()
+    expect(screen.getByText('Round 2 · VS')).toBeOnTheScreen()
     await soloRound(OFF_160) // the AI is x2 now: the revived 80 HP is gone
 
     expect(screen.getByText('Rookie AI wins')).toBeOnTheScreen()
@@ -435,12 +483,12 @@ describe('MatchScreen — solo', () => {
     for (const name of ['Rematch', 'Exit', 'Second Wind']) {
       expect(screen.getByRole('button', { name })).toBeDisabled()
     }
-    expect(screen.getByText('Loading ad…')).toBeOnTheScreen()
+    expect(screen.getByText('Preparing Second Wind')).toBeOnTheScreen()
     await press('Exit')
     expect(onExit).not.toHaveBeenCalled()
 
     await act(async () => finishAd(false))
-    expect(screen.queryByText('Loading ad…')).toBeNull()
+    expect(screen.queryByText('Preparing Second Wind')).toBeNull()
     expect(screen.getByRole('button', { name: 'Exit' })).toBeEnabled()
   })
 
@@ -454,7 +502,7 @@ describe('MatchScreen — solo', () => {
     expect(ads.showRewarded).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Rookie AI wins')).toBeOnTheScreen()
     expect(screen.getByText(/No reward this time/)).toBeOnTheScreen()
-    expect(health('You')).toHaveAccessibilityValue({ now: 0 })
+    expect(health('Your')).toHaveAccessibilityValue({ now: 0 })
     expect(onRecord).not.toHaveBeenCalled()
 
     await press('Exit')
@@ -520,5 +568,41 @@ describe.each([
     await strayTapWherePadWas(beat)
     expect(screen.getByText('Match over')).toBeOnTheScreen()
     expect(onExit).not.toHaveBeenCalled()
+  })
+})
+
+describe('MatchScreen at large text', () => {
+  const inBody = (): ReturnType<typeof within> =>
+    within(screen.getByTestId('match-stage-body'))
+
+  it('scrolls the HUD and the buttons along with the turn', async () => {
+    await setFontScale(3.571)
+    await startHotSeat()
+
+    expect(screen.getAllByTestId('hud-player-0')).toHaveLength(1)
+    expect(inBody().getByTestId('hud-player-0')).toBeOnTheScreen()
+    expect(inBody().getByRole('button', { name: 'Exit' })).toBeOnTheScreen()
+    expect(inBody().getByRole('button', { name: 'Ready' })).toBeOnTheScreen()
+    // Sharing the body with the pad, the buttons rely on their arming delay.
+    expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled()
+    await pressArmed('Ready')
+    expect(inBody().getByRole('button', { name: 'Tap' })).toBeOnTheScreen()
+  })
+
+  it('pins the HUD above the turn at the default size', async () => {
+    await startHotSeat()
+
+    expect(screen.getAllByTestId('hud-player-0')).toHaveLength(1)
+    expect(inBody().queryByTestId('hud-player-0')).toBeNull()
+  })
+
+  it('keeps the taps made so far when the text size changes', async () => {
+    await startHotSeat()
+    await pressArmed('Ready')
+    await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
+
+    await setFontScale(3.571)
+
+    expect(screen.getByLabelText('1 of 4 taps')).toBeOnTheScreen()
   })
 })

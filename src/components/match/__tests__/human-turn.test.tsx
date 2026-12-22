@@ -5,10 +5,17 @@ import {
   screen,
   within,
 } from '@testing-library/react-native'
+import { AccessibilityInfo } from 'react-native'
 
 import { HumanTurn } from '@/components/match/human-turn'
 import { ARMING_DELAY_MS } from '@/hooks/useArmed'
 import type { TempoPlayback } from '@/hooks/useTempoPlayback'
+import { setFontScale } from '@/test-support/font-scale'
+import { setUpNativeStyles, styleOf } from '@/test-support/native-styles'
+import colors from '@/theme/colors.json'
+
+// The default text size, not the 2 of RN's Jest preset.
+beforeEach(() => setFontScale(1))
 
 function fakePlayback(): TempoPlayback & { play: jest.Mock } {
   return { play: jest.fn() }
@@ -30,7 +37,7 @@ describe('HumanTurn — hot-seat handoff', () => {
       />,
     )
 
-    expect(screen.getByText("P2's turn")).toBeOnTheScreen()
+    expect(screen.getByRole('header', { name: "P2's turn" })).toBeOnTheScreen()
     expect(
       screen.getByText('Other player, look away. Press Ready when P2 is set.'),
     ).toBeOnTheScreen()
@@ -128,12 +135,19 @@ describe('HumanTurn — tap mode', () => {
     )
 
     expect(screen.getByText('Tap this tempo')).toBeOnTheScreen()
-    expect(screen.getByText('0/4 taps')).toBeOnTheScreen()
+    expect(screen.getByLabelText('0 of 4 taps')).toBeOnTheScreen()
+    expect(screen.getByLabelText('100 BPM')).toBeOnTheScreen()
 
     jest.setSystemTime(0)
     await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
 
-    expect(screen.getByText('1/4 taps')).toBeOnTheScreen()
+    expect(screen.getByLabelText('1 of 4 taps')).toBeOnTheScreen()
+    // A value on the focused pad could be read out over the player's own beat.
+    // Pressable fills in every key, all undefined when there is no value.
+    const { accessibilityValue } = screen.getByRole('button', {
+      name: 'Tap',
+    }).props as { accessibilityValue?: object }
+    expect(accessibilityValue ?? {}).toEqual({})
   })
 
   it('submits the averaged tempo on the fourth tap', async () => {
@@ -158,6 +172,79 @@ describe('HumanTurn — tap mode', () => {
 
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith(120)
+  })
+})
+
+describe('HumanTurn — tap pad', () => {
+  setUpNativeStyles(
+    'components/match/beat-pips.tsx',
+    'components/match/human-turn.tsx',
+    'components/match/tap-pad.tsx',
+    'components/ui/button.tsx',
+  )
+
+  const reduceMotion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
+  afterAll(() => reduceMotion.mockRestore())
+
+  async function renderTapTurn(reduced: boolean): Promise<void> {
+    reduceMotion.mockResolvedValue(reduced)
+    await render(
+      <HumanTurn
+        player="P1"
+        mode="tap"
+        target={100}
+        handoff={false}
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+  }
+  const tap = (): Promise<void> =>
+    fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
+  const pipFills = (): unknown[] =>
+    screen.getAllByTestId('beat-pip').map((pip) => styleOf(pip).backgroundColor)
+
+  it('fills one pip per tap, and moves nothing', async () => {
+    await renderTapTurn(false)
+    const sizes = (): unknown[] =>
+      screen.getAllByTestId('beat-pip').map((pip) => {
+        const { width, height, borderTopWidth } = styleOf(pip)
+        return { width, height, borderTopWidth }
+      })
+    const before = sizes()
+    expect(pipFills()).toEqual([undefined, undefined, undefined, undefined])
+
+    await tap()
+    await tap()
+    const on = colors.accent.DEFAULT
+    expect(pipFills()).toEqual([on, on, undefined, undefined])
+    expect(sizes()).toEqual(before)
+  })
+
+  it('pulses the ring once per tap, never on its own beat', async () => {
+    await renderTapTurn(false)
+    // An idle pulse would be a wrong metronome next to the target.
+    expect(screen.queryByTestId('tap-pulse')).toBeNull()
+
+    await tap()
+    const first = screen.getByTestId('tap-pulse')
+    await tap()
+    expect(screen.getByTestId('tap-pulse')).not.toBe(first)
+  })
+
+  it('keeps the ring still with Reduce Motion on', async () => {
+    await renderTapTurn(true)
+    await tap()
+    expect(screen.queryByTestId('tap-pulse')).toBeNull()
+    expect(screen.getByTestId('tap-ring')).toBeOnTheScreen()
+  })
+
+  it('lets touches through the ring to the pad', async () => {
+    await renderTapTurn(false)
+    await tap()
+    for (const id of ['tap-ring', 'tap-pulse']) {
+      expect(screen.getByTestId(id)).toHaveProp('pointerEvents', 'none')
+    }
   })
 })
 
@@ -202,12 +289,21 @@ describe('HumanTurn — guess mode', () => {
     ).toBeDisabled()
   })
 
+  it('tells VoiceOver what Listen does', async () => {
+    await renderGuess()
+    expect(screen.getByRole('button', { name: 'Listen' })).toHaveProp(
+      'accessibilityHint',
+      'Plays 8 beats of the tempo to guess',
+    )
+  })
+
   it('starts the picker mid-range and submits the picked value', async () => {
     const onSubmit = jest.fn()
     await renderGuess(fakePlayback(), onSubmit)
 
     const picker = screen.getByRole('adjustable', { name: 'Your guess' })
     expect(picker).toHaveAccessibilityValue({ min: 40, max: 200, now: 120 })
+    expect(screen.getByTestId('bpm-thumb')).toHaveStyle({ left: '50%' })
 
     await fireEvent.press(screen.getByRole('button', { name: 'Raise by 10' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Raise by 1' }))
@@ -216,6 +312,7 @@ describe('HumanTurn — guess mode', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Lower by 1' }))
 
     expect(screen.getByText('110')).toBeOnTheScreen()
+    expect(screen.getByTestId('bpm-thumb')).toHaveStyle({ left: '43.75%' })
     await fireEvent.press(screen.getByRole('button', { name: 'Submit' }))
     expect(onSubmit).toHaveBeenCalledWith(110)
   })

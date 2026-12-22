@@ -5,7 +5,7 @@ import {
   type AccessibilityActionEvent,
 } from 'react-native'
 
-import { AppText } from '@/components/ui/text'
+import { AppText, TABULAR_NUMS } from '@/components/ui/text'
 import { useRepeatPress } from '@/hooks/useRepeatPress'
 import { stepGuess } from '@/lib/duel/guess'
 import { BPM_RANGE, MAX_TARGET_BPM, MIN_TARGET_BPM } from '@/lib/duel/types'
@@ -40,11 +40,14 @@ function Stepper({ delta, onStep }: StepperProps): React.JSX.Element {
       onPress={press.onPress}
       onLongPress={press.onLongPress}
       onPressOut={press.onPressOut}
-      className={`h-14 items-center justify-center rounded-full border border-border active:opacity-70 dark:border-border-dark ${
-        coarse ? 'w-16' : 'w-14 bg-muted dark:bg-muted-dark'
+      className={`min-h-14 items-center justify-center rounded-full border border-border px-2 active:opacity-70 dark:border-border-dark ${
+        coarse ? 'min-w-16' : 'min-w-14 bg-muted dark:bg-muted-dark'
       }`}
     >
-      <Text className="font-mono text-base font-semibold tabular-nums text-foreground dark:text-foreground-dark">
+      <Text
+        className="font-mono text-base font-semibold text-foreground dark:text-foreground-dark"
+        style={TABULAR_NUMS}
+      >
         {delta > 0 ? `+${size}` : `−${size}`}
       </Text>
     </Pressable>
@@ -83,26 +86,39 @@ export function BpmPicker({
         onAccessibilityAction={onAccessibilityAction}
         className="w-full items-center gap-3"
       >
-        <View className="flex-row items-baseline gap-2">
+        <View className="max-w-full flex-row flex-wrap items-baseline justify-center gap-x-2">
           <AppText variant="number">{value}</AppText>
           <AppText variant="label">BPM</AppText>
         </View>
-        <View className="h-1.5 w-full overflow-hidden rounded-full bg-muted dark:bg-muted-dark">
-          <View
-            className="h-full rounded-full bg-accent dark:bg-accent-dark"
-            style={{ width: `${percent}%` }}
-          />
+        {/* Inset by half a thumb, which then stays inside at both ends. */}
+        <View className="h-5 w-full justify-center px-2.5">
+          <View className="h-2 w-full justify-center rounded-full border border-border bg-muted dark:border-border-dark dark:bg-muted-dark">
+            <View
+              className="h-full rounded-full bg-accent dark:bg-accent-dark"
+              style={{ width: `${percent}%` }}
+            />
+            <View
+              testID="bpm-thumb"
+              className="absolute -ml-2.5 h-5 w-5 rounded-full border-2 border-background bg-accent dark:border-background-dark dark:bg-accent-dark"
+              style={{ left: `${percent}%` }}
+            />
+          </View>
         </View>
         <View className="w-full flex-row justify-between">
           <AppText variant="label">{MIN_TARGET_BPM}</AppText>
           <AppText variant="label">{MAX_TARGET_BPM}</AppText>
         </View>
       </View>
-      <View className="flex-row items-center gap-3">
-        <Stepper delta={-COARSE_STEP} onStep={step} />
-        <Stepper delta={-FINE_STEP} onStep={step} />
-        <Stepper delta={FINE_STEP} onStep={step} />
-        <Stepper delta={COARSE_STEP} onStep={step} />
+      {/* Two pairs, so large text wraps them as down over up. */}
+      <View className="max-w-full flex-row flex-wrap justify-center gap-3">
+        <View className="flex-row gap-3">
+          <Stepper delta={-COARSE_STEP} onStep={step} />
+          <Stepper delta={-FINE_STEP} onStep={step} />
+        </View>
+        <View className="flex-row gap-3">
+          <Stepper delta={FINE_STEP} onStep={step} />
+          <Stepper delta={COARSE_STEP} onStep={step} />
+        </View>
       </View>
     </View>
   )

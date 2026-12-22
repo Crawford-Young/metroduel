@@ -1,4 +1,4 @@
-import { View, type ViewProps } from 'react-native'
+import { StyleSheet, View, type ViewProps } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 /** Full-height, safe-area-padded page on the theme background. */
@@ -12,7 +12,8 @@ export function Screen({
   return (
     <View
       className={`flex-1 bg-background dark:bg-background-dark ${className}`}
-      style={[
+      // Flat for the reason AppText's is.
+      style={StyleSheet.flatten([
         {
           paddingTop: insets.top,
           paddingRight: insets.right,
@@ -20,7 +21,7 @@ export function Screen({
           paddingLeft: insets.left,
         },
         style,
-      ]}
+      ])}
       {...rest}
     >
       {children}

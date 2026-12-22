@@ -6,11 +6,13 @@ import { HumanTurn } from '@/components/match/human-turn'
 import { MatchHud } from '@/components/match/match-hud'
 import { MatchReveal } from '@/components/match/match-reveal'
 import { MatchSetup, type MatchConfig } from '@/components/match/match-setup'
-import { MatchStage } from '@/components/match/match-stage'
+import { MatchStage, StageHeader } from '@/components/match/match-stage'
 import {
   MatchVictory,
   type VictoryPending,
 } from '@/components/match/match-victory'
+import { YOU } from '@/components/match/round-summary'
+import { useLargeText } from '@/hooks/useLargeText'
 import { useMatchLoop } from '@/hooks/useMatchLoop'
 import type { TempoPlayback } from '@/hooks/useTempoPlayback'
 import type { DuelState, PlayerIndex } from '@/lib/duel/types'
@@ -48,12 +50,14 @@ interface MatchServices {
 
 export interface MatchScreenProps extends MatchServices {
   readonly stats: MetaStats
+  /** The setup is done and play begins; from here only Exit leaves. */
+  readonly onStart: () => void
 }
 
 function playerNames(opponent: Opponent): readonly [string, string] {
   return opponent === 'hotseat'
     ? HOT_SEAT_NAMES
-    : ['You', `${AI_TIER_LABELS[opponent]} AI`]
+    : [YOU, `${AI_TIER_LABELS[opponent]} AI`]
 }
 
 function activePlayer(state: DuelState): PlayerIndex | null {
@@ -65,6 +69,7 @@ function activePlayer(state: DuelState): PlayerIndex | null {
 /** One match from setup to victory: hot-seat, or player 1 against the AI. */
 export function MatchScreen({
   stats,
+  onStart,
   rng = Math.random,
   ...services
 }: MatchScreenProps): React.JSX.Element {
@@ -75,7 +80,10 @@ export function MatchScreen({
       <ScrollView contentContainerClassName="grow">
         <MatchSetup
           stats={stats}
-          onStart={setConfig}
+          onStart={(picked) => {
+            onStart()
+            setConfig(picked)
+          }}
           onBack={services.onExit}
         />
       </ScrollView>
@@ -113,6 +121,7 @@ function MatchPlay({
   // What the victory screen waits on; its buttons are disabled meanwhile.
   const [pending, setPending] = useState<VictoryPending>('none')
   const [noReward, setNoReward] = useState(false)
+  const largeText = useLargeText()
   const names = playerNames(opponent)
 
   /** Leaves the finished match: record it, maybe an interstitial, then go. */
@@ -126,7 +135,7 @@ function MatchPlay({
   }
 
   const secondWind = async (): Promise<void> => {
-    setPending('ad')
+    setPending('second-wind')
     setNoReward(false)
     const earned = await ads.showRewarded()
     setPending('none')
@@ -201,15 +210,21 @@ function MatchPlay({
     }
   })()
 
+  const hud = (
+    <MatchHud
+      names={names}
+      players={state.players}
+      activePlayer={activePlayer(state)}
+      roundNumber={state.roundNumber}
+      onExit={state.phase === 'victory' ? null : onExit}
+    />
+  )
+  // The content keeps its place in the tree either way, so changing the text
+  // size mid-turn doesn't restart the turn.
   return (
     <View className="flex-1">
-      <MatchHud
-        names={names}
-        players={state.players}
-        activePlayer={activePlayer(state)}
-        roundNumber={state.roundNumber}
-      />
-      {content}
+      {largeText ? null : hud}
+      <StageHeader value={largeText ? hud : null}>{content}</StageHeader>
     </View>
   )
 }

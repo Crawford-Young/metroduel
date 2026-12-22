@@ -27,7 +27,7 @@ appId: ${APP_ID}
             - tapOn:
                 text: 'Next round'
                 retryTapIfNoChange: true
-      # Paces the loop while the AI thinks (its spinner never settles).
+      # Paces the loop while the AI thinks (its pips never settle).
       - waitForAnimationToEnd:
           timeout: 1000
 - assertVisible: '(?i)match over' # fails loudly if the cap ran out first

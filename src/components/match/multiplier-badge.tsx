@@ -1,5 +1,7 @@
 import { Text } from 'react-native'
 
+import { TABULAR_NUMS } from '@/components/ui/text'
+
 export interface MultiplierBadgeProps {
   readonly multiplier: number
 }
@@ -17,7 +19,8 @@ export function MultiplierBadge({
       : 'text-muted-foreground dark:text-muted-foreground-dark'
   return (
     <Text
-      className={`font-mono text-base font-semibold tabular-nums ${colour}`}
+      className={`font-mono text-base font-semibold ${colour}`}
+      style={TABULAR_NUMS}
     >
       {`×${multiplier}`}
     </Text>
