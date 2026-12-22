@@ -26,7 +26,7 @@ Except for your answer about ads, the app uses this only to show your stats, unl
 It stays until you delete it:
 
 - **Settings, Reset stats** in the app clears your stats and matches. It keeps your settings and your answer about ads.
-- Deleting the app removes everything it saved from your iPhone. Copies in your backups stay until you delete those.
+- Deleting the app removes your stats, matches and settings from your iPhone. Copies in your backups stay until you delete those.
 
 The app doesn't use your microphone, camera, contacts or photos, and it doesn't ask for your location.
 
@@ -47,9 +47,11 @@ When the app opens, it contacts Google to find out whether you need to be asked 
 
 Saying no doesn't turn ads off. You may still see ads, chosen with less data about you.
 
-We don't sell your data ourselves, and we don't send it to anyone but Google. Google may share it with other advertising companies that help show and measure ads. Where the law requires a consent form, the form lists them.
+We don't send your data to anyone but Google. Google may share it with other advertising companies that help show and measure ads.
 
 `[BLANK: link to the list of ad partners chosen in AdMob, or name them here. Google requires each one to be named for players in the EEA, the UK and Switzerland.]`
+
+`[BLANK: say whether this counts as selling or sharing data under US state laws, which can treat ads that way]`
 
 Google handles the data under its own [privacy policy](https://policies.google.com/privacy), which also covers how long it is kept. Google also explains [how it uses data from apps that use its services](https://policies.google.com/technologies/partner-sites).
 
@@ -57,7 +59,7 @@ Google handles the data under its own [privacy policy](https://policies.google.c
 
 ## Your choices
 
-- **Change your answer about ads:** open **Settings, Privacy options** in the app. The button appears where the law gives you this choice. It needs an internet connection, so if you expected it and don't see it, go online and open Settings again.
+- **Change your answer about ads:** open **Settings, Privacy options** in the app. The button appears where the law gives you this choice. The app checks for that online when it starts, so if you expected the button and don't see it, go online, close the app completely and open it again.
 - **Delete what the app saved:** use **Settings, Reset stats**, or delete the app.
 - **Ask Google about its data, or have it deleted:** use the links in [Google's privacy policy](https://policies.google.com/privacy). We hold no copy of it: Google only shows us totals, such as how many ads were shown.
 
