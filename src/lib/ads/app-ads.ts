@@ -30,6 +30,7 @@ export function createAppAds(
     enabled: controller.enabled,
     canShowAds: () => controller.canShowAds(),
     start: () => controller.start(),
+    currentConsent: () => controller.currentConsent(),
     openPrivacyOptions: () => controller.openPrivacyOptions(),
     showInterstitial: () => controller.showInterstitial(),
     showRewarded: () => controller.showRewarded(),
@@ -42,7 +43,7 @@ export function createAppAds(
   }
 }
 
-/** The app's one ads instance; start() runs once from the root layout. */
+/** The app's one ads instance; the root layout calls start(). */
 export const appAds: AppAds = createAppAds(
   createAdsController(adConfigFromEnv()),
 )

@@ -90,6 +90,7 @@ describe('ads off', () => {
     const ads = createAdsController(resolveAdConfig({}), loadSdk)
     expect(ads.enabled).toBe(false)
     expect(await ads.start()).toEqual(NO_CONSENT)
+    expect(await ads.currentConsent()).toEqual(NO_CONSENT)
     expect(await ads.openPrivacyOptions()).toEqual(NO_CONSENT)
     expect(await ads.showInterstitial()).toBe(false)
     expect(await ads.showRewarded()).toBe(false)
@@ -202,9 +203,29 @@ describe('consent', () => {
     expect(loadSdk).toHaveBeenCalledTimes(1)
     expect(sdk.gatherConsent).toHaveBeenCalledTimes(1)
     expect(sdk.initialize).toHaveBeenCalledTimes(1)
-    // A later start() runs the flow again rather than replaying the old result.
+  })
+
+  it('does not gather consent again once a flow has succeeded', async () => {
+    const sdk = fakeSdk({ showPrivacyOptions: jest.fn(async () => DENIED) })
+    const ads = createAdsController(ON, async () => sdk)
     await ads.start()
-    expect(sdk.gatherConsent).toHaveBeenCalledTimes(2)
+    await ads.openPrivacyOptions()
+    // The later call must not put the launch answer back over the revoke.
+    expect(await ads.start()).toEqual(DENIED)
+    expect(sdk.gatherConsent).toHaveBeenCalledTimes(1)
+  })
+
+  it('gathers consent again after a failed flow, e.g. an offline launch', async () => {
+    const gatherConsent = jest
+      .fn<Promise<ConsentSnapshot>, []>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(ALLOWED)
+    const ads = createAdsController(ON, async () => fakeSdk({ gatherConsent }))
+    expect(await ads.start()).toEqual(NO_CONSENT)
+    expect(ads.canShowAds()).toBe(false)
+    expect(await ads.start()).toEqual(ALLOWED)
+    expect(ads.canShowAds()).toBe(true)
+    expect(gatherConsent).toHaveBeenCalledTimes(2)
   })
 
   it('retries loading and initializing after a failure', async () => {
@@ -348,6 +369,60 @@ describe('consent', () => {
     expect(await started).toEqual(DENIED)
     expect(ads.canShowAds()).toBe(false)
   })
+
+  it('reads the settled consent without running a flow', async () => {
+    const sdk = fakeSdk({ showPrivacyOptions: jest.fn(async () => DENIED) })
+    const ads = createAdsController(ON, async () => sdk)
+    await ads.start()
+    expect(await ads.currentConsent()).toEqual(ALLOWED)
+    await ads.openPrivacyOptions()
+    expect(await ads.currentConsent()).toEqual(DENIED)
+    expect(sdk.gatherConsent).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads no permission to request ads while the SDK has failed to start', async () => {
+    const initialize = jest.fn(async () => {
+      throw new Error('init failed')
+    })
+    const ads = createAdsController(ON, async () => fakeSdk({ initialize }))
+    await ads.start()
+    expect(await ads.currentConsent()).toEqual({
+      ...ALLOWED,
+      canRequestAds: false,
+    })
+  })
+
+  it('reading consent after a failed launch does not retry it', async () => {
+    const gatherConsent = jest.fn(async () => {
+      throw new Error('offline')
+    })
+    const ads = createAdsController(ON, async () => fakeSdk({ gatherConsent }))
+    await ads.start()
+    expect(await ads.currentConsent()).toEqual(NO_CONSENT)
+    expect(gatherConsent).toHaveBeenCalledTimes(1)
+  })
+
+  // A deep link to Settings reads before the root layout's effect calls start().
+  it.each(['before', 'during'])(
+    'a read made %s the launch flow resolves with its answer',
+    async (when) => {
+      let finishGather: (snapshot: ConsentSnapshot) => void = () => undefined
+      const gatherConsent = jest.fn(
+        () =>
+          new Promise<ConsentSnapshot>((resolve) => (finishGather = resolve)),
+      )
+      const ads = createAdsController(ON, async () =>
+        fakeSdk({ gatherConsent }),
+      )
+      const early = when === 'before' ? ads.currentConsent() : null
+      void ads.start()
+      const read = early ?? ads.currentConsent()
+      await flush()
+      finishGather(ALLOWED)
+      expect(await read).toEqual(ALLOWED)
+      expect(gatherConsent).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('shows nothing before start() has run', async () => {
     const sdk = fakeSdk()
@@ -501,7 +576,7 @@ describe('full-screen ads', () => {
     expect(AD_MAX_SHOW_MS).toBeGreaterThanOrEqual(60_000)
   })
 
-  it('gives up on an ad that never closes: no reward, ad destroyed', async () => {
+  it('gives up on an ad that never closes before the reward: no reward, ad destroyed', async () => {
     jest.useFakeTimers()
     const sdk = fakeSdk()
     const ads = await started(sdk)
@@ -512,7 +587,6 @@ describe('full-screen ads', () => {
     })
     await flush()
     sdk.ads[0].emit('loaded')
-    sdk.ads[0].emit('earned')
     jest.advanceTimersByTime(AD_MAX_SHOW_MS - 1)
     await flush()
     expect(settled).toBe(false)
@@ -521,6 +595,19 @@ describe('full-screen ads', () => {
     expect(await result).toBe(false)
     expect(sdk.ads[0].destroy).toHaveBeenCalledTimes(1)
     expect(sdk.ads[0].listenerCount()).toBe(0)
+  })
+
+  it('keeps an earned reward when the end card outlasts the maximum', async () => {
+    jest.useFakeTimers()
+    const sdk = fakeSdk()
+    const ads = await started(sdk)
+    const result = ads.showRewarded()
+    await flush()
+    sdk.ads[0].emit('loaded')
+    sdk.ads[0].emit('earned')
+    jest.advanceTimersByTime(AD_MAX_SHOW_MS)
+    expect(await result).toBe(true)
+    expect(sdk.ads[0].destroy).toHaveBeenCalledTimes(1)
   })
 
   it('reports a stuck interstitial as not shown', async () => {

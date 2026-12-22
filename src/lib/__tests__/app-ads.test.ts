@@ -19,6 +19,7 @@ const DENIED: ConsentSnapshot = {
 interface FakeController extends AdsController {
   readonly canShowAds: jest.Mock<boolean, []>
   readonly start: jest.Mock<Promise<ConsentSnapshot>, []>
+  readonly currentConsent: jest.Mock<Promise<ConsentSnapshot>, []>
   readonly openPrivacyOptions: jest.Mock<Promise<ConsentSnapshot>, []>
   readonly showInterstitial: jest.Mock<Promise<boolean>, []>
   readonly showRewarded: jest.Mock<Promise<boolean>, []>
@@ -29,6 +30,7 @@ function fakeController(enabled: boolean, canShow = true): FakeController {
     enabled,
     canShowAds: jest.fn(() => enabled && canShow),
     start: jest.fn(async () => ALLOWED),
+    currentConsent: jest.fn(async () => ALLOWED),
     openPrivacyOptions: jest.fn(async () => DENIED),
     showInterstitial: jest.fn(async () => true),
     showRewarded: jest.fn(async () => true),
@@ -92,6 +94,7 @@ describe('createAppAds — can ads be shown', () => {
     const ads = createAppAds(createAdsController(ON, async () => sdk()))
     await ads.start()
     await expect(ads.openPrivacyOptions()).resolves.toEqual(DENIED)
+    await expect(ads.currentConsent()).resolves.toEqual(DENIED)
     expect(ads.canShowAds()).toBe(false)
   })
 })
