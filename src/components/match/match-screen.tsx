@@ -42,6 +42,8 @@ interface MatchServices {
   readonly ads: MatchAds
   /** The playback hook (useTempoPlayback in the app), injected for tests. */
   readonly useTempoPlaybackImpl: () => TempoPlayback
+  /** The tap vibration hook (useTapHaptic in the app), injected likewise. */
+  readonly useTapHapticImpl: () => () => void
   /** Drives targets and the AI; must be a stable reference. */
   readonly rng?: () => number
   /** Clock for the match record. */
@@ -104,6 +106,7 @@ function MatchPlay({
   onPending,
   ads,
   useTempoPlaybackImpl,
+  useTapHapticImpl,
   rng,
   now,
 }: MatchPlayProps): React.JSX.Element {
@@ -160,6 +163,7 @@ function MatchPlay({
             player={names[0]}
             handoff={opponent === 'hotseat'}
             useTempoPlaybackImpl={useTempoPlaybackImpl}
+            useTapHapticImpl={useTapHapticImpl}
             {...turnProps}
           />
         )
@@ -170,6 +174,7 @@ function MatchPlay({
             player={names[1]}
             handoff
             useTempoPlaybackImpl={useTempoPlaybackImpl}
+            useTapHapticImpl={useTapHapticImpl}
             {...turnProps}
           />
         ) : (

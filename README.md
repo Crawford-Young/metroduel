@@ -4,7 +4,7 @@ A standalone iOS rhythm-battle game built with Expo / React Native. Guess or tap
 
 ## Stack
 
-Expo SDK 57 · TypeScript (strict) · Expo Router · NativeWind v4 · Zustand · react-native-mmkv · react-native-audio-api · env-gated AdMob · Jest + React Native Testing Library · Maestro · EAS.
+Expo SDK 57 · TypeScript (strict) · Expo Router · NativeWind v4 · Zustand · react-native-mmkv · react-native-audio-api · expo-haptics · env-gated AdMob · Jest + React Native Testing Library · Maestro · EAS.
 
 ## How to play
 
@@ -27,7 +27,7 @@ The menu has **Play**, **Stats** and **Settings**. Play opens match setup, where
 - The match ends when a player reaches 0 HP. **Exit** leaves it early, after asking; an unfinished match isn't saved, except after a Second Wind (below).
 - **Second Wind** (solo only, once per match): when you would lose and ads can play, watch a rewarded ad to come back on 80 HP. Until the revived match ends, the defeat stands: leave or close the app and it counts as a loss.
 
-**Stats** keeps matches played, hot-seat matches, your current and best solo win streak, a win–loss record per AI tier and across the ladder, and the last 20 matches. **Settings** has Sound (while it is off, Listen is silent and guess mode becomes a blind guess), Haptics (saved, but nothing vibrates yet), a Privacy options row when your ad-consent region requires one, and Reset stats. Resetting also re-locks the AI ladder, because unlocks come from tier wins.
+**Stats** keeps matches played, hot-seat matches, your current and best solo win streak, a win–loss record per AI tier and across the ladder, and the last 20 matches. **Settings** has Sound (while it is off, Listen is silent and guess mode becomes a blind guess), Haptics (a light vibration on each tap of the tap pad), a Privacy options row when your ad-consent region requires one, and Reset stats. Resetting also re-locks the AI ladder, because unlocks come from tier wins.
 
 Stats and settings live on the device (MMKV) and survive a relaunch. There is no account and no backend.
 
@@ -75,7 +75,7 @@ src/
   app/            Expo Router routes: thin files that pass singletons and native hooks to screens
     _layout.tsx   root stack and theme; starts the ads consent flow (retried if it failed)
     index.tsx     the menu
-    match.tsx     a match (MatchScreen + meta store + appAds + useMatchPlayback)
+    match.tsx     a match (MatchScreen + meta store + appAds + useMatchPlayback + useTapHaptic)
     stats.tsx     StatsScreen over the meta store
     settings.tsx  SettingsScreen over the meta store and appAds
   components/
@@ -83,7 +83,7 @@ src/
     stats/        the stats screen
     settings/     the settings screen
     ui/           primitives: AppText, Button, Choice, Screen, PageHeader
-  hooks/          match loop, AI turn, tap tempo, playback (native click, sound gate), screen-reader announcements, Reduce Motion, meta store, colour scheme (dark unless the OS says light), large-text check
+  hooks/          match loop, AI turn, tap tempo, playback (native click, sound gate), tap vibration, screen-reader announcements, Reduce Motion, meta store, colour scheme (dark unless the OS says light), large-text check
   lib/
     duel/         the ported Duel engine: types, scoring, AI tiers, guess picker
     match/        MetroDuel's layer over the engine: damage tallies, Second Wind

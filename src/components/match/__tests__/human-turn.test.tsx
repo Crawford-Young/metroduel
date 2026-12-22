@@ -25,6 +25,10 @@ function fakePlayback(): TempoPlayback & { play: jest.Mock } {
 const arm = (): Promise<void> =>
   act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
 
+function fakeHaptic(): () => void {
+  return jest.fn()
+}
+
 beforeEach(() => jest.useFakeTimers())
 afterEach(() => jest.useRealTimers())
 
@@ -38,6 +42,7 @@ describe('HumanTurn — hot-seat handoff', () => {
         handoff
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
 
@@ -63,6 +68,7 @@ describe('HumanTurn — hot-seat handoff', () => {
         handoff
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
 
@@ -87,6 +93,7 @@ describe('HumanTurn — hot-seat handoff', () => {
         handoff
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
     const body = screen.getByTestId('match-stage-body')
@@ -117,6 +124,7 @@ describe('HumanTurn — hot-seat handoff', () => {
         handoff
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
     const handoffStage = screen.getByTestId('match-stage-body')
@@ -135,6 +143,7 @@ describe('HumanTurn — hot-seat handoff', () => {
         handoff={false}
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
 
@@ -153,6 +162,7 @@ describe('HumanTurn — tap mode', () => {
         handoff={false}
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
 
@@ -183,6 +193,7 @@ describe('HumanTurn — tap mode', () => {
         handoff={false}
         onSubmit={onSubmit}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
     const tap = screen.getByRole('button', { name: 'Tap' })
@@ -196,6 +207,32 @@ describe('HumanTurn — tap mode', () => {
 
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(onSubmit).toHaveBeenCalledWith(120)
+  })
+
+  it('vibrates on each of the four taps, after the tap is recorded', async () => {
+    const calls: string[] = []
+    await render(
+      <HumanTurn
+        player="P1"
+        mode="tap"
+        target={100}
+        handoff={false}
+        onSubmit={jest.fn()}
+        useTapTempoImpl={() => ({
+          tapCount: 0,
+          tap: () => calls.push('tap'),
+          reset: jest.fn(),
+        })}
+        useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={() => () => calls.push('vibrate')}
+      />,
+    )
+    await arm()
+    const tap = screen.getByRole('button', { name: 'Tap' })
+
+    for (let i = 0; i < 4; i++) await fireEvent(tap, 'pressIn')
+
+    expect(calls).toEqual(Array(4).fill(['tap', 'vibrate']).flat())
   })
 })
 
@@ -221,6 +258,7 @@ describe('HumanTurn — tap pad', () => {
         handoff={false}
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={fakePlayback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
     if (armed) await arm()
@@ -304,6 +342,7 @@ describe('HumanTurn — guess mode', () => {
         handoff={false}
         onSubmit={onSubmit}
         useTempoPlaybackImpl={() => playback}
+        useTapHapticImpl={fakeHaptic}
       />,
     )
     if (armed) await arm()

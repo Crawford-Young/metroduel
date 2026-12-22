@@ -81,7 +81,7 @@ export function SettingsScreen({
           <ToggleRow
             label="Haptics"
             testID="settings-haptics"
-            hint="Vibration feedback."
+            hint="Vibrates on each tap."
             value={settings.haptics}
             onChange={(haptics) => onChangeSettings({ haptics })}
           />

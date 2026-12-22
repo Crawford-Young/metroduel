@@ -106,7 +106,7 @@ describe('SettingsScreen — toggles', () => {
     expect(screen.getByRole('switch', { name: 'Haptics' })).not.toBeChecked()
   })
 
-  it('tells VoiceOver each switch’s role, state and label', async () => {
+  it('tells VoiceOver each switch’s role, state, label and hint', async () => {
     await renderSettings(
       <SettingsScreen
         settings={{ sound: true, haptics: false }}
@@ -117,14 +117,18 @@ describe('SettingsScreen — toggles', () => {
       />,
     )
 
-    for (const [id, name, checked] of [
-      ['settings-sound', 'Sound', true],
-      ['settings-haptics', 'Haptics', false],
+    for (const [id, name, checked, hint] of [
+      ['settings-sound', 'Sound', true, /^Metronome clicks\./],
+      ['settings-haptics', 'Haptics', false, /^Vibrates on each tap\.$/],
     ] as const) {
       const toggle = screen.getByTestId(id)
       expect(toggle).toHaveProp('accessibilityRole', 'switch')
       expect(toggle).toHaveProp('accessibilityLabel', name)
       expect(toggle).toHaveProp('accessibilityState', { checked })
+      expect(toggle).toHaveProp(
+        'accessibilityHint',
+        expect.stringMatching(hint),
+      )
     }
   })
 
@@ -209,6 +213,7 @@ describe('SettingsScreen — sound reaches guess-mode playback', () => {
         handoff={false}
         onSubmit={jest.fn()}
         useTempoPlaybackImpl={useMatchPlayback}
+        useTapHapticImpl={() => jest.fn()}
       />,
     )
     const listen = screen.getByRole('button', { name: /^Listen/ })

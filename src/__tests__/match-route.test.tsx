@@ -13,11 +13,17 @@ import { appAds } from '@/lib/ads/app-ads'
 import { emptyStats, type MatchRecord } from '@/lib/meta/stats'
 
 const mockPlay = jest.fn()
+const mockImpact = jest.fn(async (_style: string) => {})
 const mockMatchScreen = jest.fn<void, [MatchScreenProps]>()
 
 // The native click, below the route's sound gate.
 jest.mock('@/hooks/useTempoPlayback', () => ({
   useTempoPlayback: () => ({ play: mockPlay }),
+}))
+
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: { Light: 'light' },
+  impactAsync: (style: string) => mockImpact(style),
 }))
 
 // Only the route's wiring is under test: the stand-in exposes each prop.
@@ -28,9 +34,11 @@ jest.mock('@/components/match/match-screen', () => {
     MatchScreen: (props: MatchScreenProps): React.JSX.Element => {
       mockMatchScreen(props)
       const { play } = props.useTempoPlaybackImpl()
+      const vibrate = props.useTapHapticImpl()
       return (
         <>
           <Pressable testID="listen" onPress={() => play(120, 4)} />
+          <Pressable testID="tap" onPress={vibrate} />
           <Pressable testID="exit" onPress={props.onExit} />
         </>
       )
@@ -84,6 +92,24 @@ describe('match route', () => {
     await fireEvent.press(screen.getByTestId('listen'))
 
     expect(mockPlay).not.toHaveBeenCalled()
+  })
+
+  it('vibrates lightly on a tap while Haptics is on', async () => {
+    await renderMatch()
+
+    await fireEvent.press(screen.getByTestId('tap'))
+
+    expect(mockImpact).toHaveBeenCalledTimes(1)
+    expect(mockImpact).toHaveBeenCalledWith('light')
+  })
+
+  it('does not vibrate while Haptics is off', async () => {
+    useMetaStore.getState().updateSettings({ haptics: false })
+    await renderMatch()
+
+    await fireEvent.press(screen.getByTestId('tap'))
+
+    expect(mockImpact).not.toHaveBeenCalled()
   })
 
   it('onPending saves a defeat without counting it', async () => {

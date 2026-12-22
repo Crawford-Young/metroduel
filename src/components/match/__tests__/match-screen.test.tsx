@@ -126,6 +126,7 @@ async function renderScreen(overrides: Overrides = {}): Promise<Rendered> {
     <MatchScreen
       stats={emptyStats()}
       useTempoPlaybackImpl={fakePlayback}
+      useTapHapticImpl={() => jest.fn()}
       rng={lowRng}
       now={() => NOW}
       onStart={jest.fn()}
@@ -179,6 +180,15 @@ describe('MatchScreen — hot-seat', () => {
     await pressArmed('Next round')
     expect(screen.getByText("P1's turn")).toBeOnTheScreen()
     expect(screen.getByText('Round 2 · VS')).toBeOnTheScreen()
+  })
+
+  it('vibrates on the taps of both players', async () => {
+    const vibrate = jest.fn()
+    await startHotSeat({ useTapHapticImpl: () => vibrate })
+
+    await hotSeatRound(EXACT, EXACT)
+
+    expect(vibrate).toHaveBeenCalledTimes(8)
   })
 
   it('calls a tie when both players miss by the same amount', async () => {

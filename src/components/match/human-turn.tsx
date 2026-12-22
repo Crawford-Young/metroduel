@@ -33,6 +33,8 @@ export interface HumanTurnProps {
    * this screen never imports the native audio module itself.
    */
   readonly useTempoPlaybackImpl: () => TempoPlayback
+  /** Returns the per-tap vibration; passed in for the same reason. */
+  readonly useTapHapticImpl: () => () => void
 }
 
 /** One human player's turn: tap the shown tempo, or listen and guess it. */
@@ -44,6 +46,7 @@ export function HumanTurn({
   onSubmit,
   useTapTempoImpl = useTapTempo,
   useTempoPlaybackImpl,
+  useTapHapticImpl,
 }: HumanTurnProps): React.JSX.Element {
   const [revealed, setRevealed] = useState(!handoff)
   const [guess, setGuess] = useState(DEFAULT_GUESS)
@@ -54,6 +57,7 @@ export function HumanTurn({
     onComplete: onSubmit,
   })
   const playback = useTempoPlaybackImpl()
+  const vibrate = useTapHapticImpl()
 
   if (!revealed) {
     return (
@@ -98,7 +102,11 @@ export function HumanTurn({
             <AppText variant="label">BPM</AppText>
           </View>
           <TapPips taps={tapTempo.tapCount} />
-          <TapPad taps={tapTempo.tapCount} onTap={tapTempo.tap} />
+          <TapPad
+            taps={tapTempo.tapCount}
+            onTap={tapTempo.tap}
+            vibrate={vibrate}
+          />
         </View>
       </MatchStage>
     )
