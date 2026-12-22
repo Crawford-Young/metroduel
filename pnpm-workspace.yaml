@@ -17,6 +17,15 @@ overrides:
   # GHSA-6889-vf6x-f3g5, GHSA-w4xr-hqv8-ch44, GHSA-j8rw-jp99-435v, GHSA-6cv4-p8m7-4r25,
   # GHSA-w73w-hhm4-q25p (@expo/cli asks ^1.3.3)
   node-forge@1: 1.4.4
+  # GHSA-wp8c-jm64-5g84 (jsdom 20 asks ^7.1.1, @types/jsdom ^7.0.0; no patched 7.x exists).
+  # Outside the range: 8.x is ESM-only, which jsdom's require() loads on Node >=20.19 or >=22.12.
+  # Test-only, through jest-environment-jsdom.
+  parse5@7: 8.1.1
+  # GHSA-rwwr-mcmf-whxp (simple-plist asks ^3.0.5; no patched 3.x exists). Outside the range: 5.x is
+  # ESM-only, which simple-plist's require() loads on Node >=20.19 or >=22.12. Expo loads it whenever
+  # it evaluates the app config (@expo/config-plugins > xcode), so an older Node breaks every expo
+  # command.
+  plist@3: 5.0.1
   # GHSA-rj75-hqrm-r3gf (tailwindcss asks ^6.1.2)
   postcss-selector-parser@6: 6.1.6
   # GHSA-fxqj-rqcc-2cmp (tailwindcss asks ^8.4.47)
