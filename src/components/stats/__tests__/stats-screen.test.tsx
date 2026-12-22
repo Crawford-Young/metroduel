@@ -12,6 +12,9 @@ import {
   type MatchRecord,
   type MetaStats,
 } from '@/lib/meta/stats'
+import { setFontScale } from '@/test-support/font-scale'
+import { setUpNativeStyles, styleOf } from '@/test-support/native-styles'
+import colors from '@/theme/colors.json'
 
 function played(...matches: MatchRecord[]): MetaStats {
   return matches.reduce(recordMatch, emptyStats())
@@ -70,6 +73,12 @@ describe('StatsScreen — fresh profile', () => {
     }
   })
 
+  it('leaves the all-tiers total out', async () => {
+    await render(<StatsScreen stats={emptyStats()} onBack={jest.fn()} />)
+
+    expect(screen.queryByLabelText(/^All tiers/)).toBeNull()
+  })
+
   it('goes back on Back', async () => {
     const onBack = jest.fn()
     await render(<StatsScreen stats={emptyStats()} onBack={onBack} />)
@@ -94,6 +103,17 @@ describe('StatsScreen — with matches played', () => {
     expect(screen.getByLabelText('Hot-seat matches: 1')).toBeOnTheScreen()
     expect(screen.getByLabelText('Solo streak: 2')).toBeOnTheScreen()
     expect(screen.getByLabelText('Best solo streak: 5')).toBeOnTheScreen()
+  })
+
+  it('adds up the wins and losses across the ladder', async () => {
+    await render(
+      <StatsScreen
+        stats={played(rookieWin, rookieWin, regularLoss, hotSeat)}
+        onBack={jest.fn()}
+      />,
+    )
+
+    expect(screen.getByLabelText('All tiers: 2 wins, 1 loss')).toBeOnTheScreen()
   })
 
   it('shows each unlocked tier’s record and unlocks one tier per beaten tier', async () => {
@@ -139,5 +159,91 @@ describe('StatsScreen — with matches played', () => {
     expect(
       within(items[2]).getByText('Guess · 4 rounds · dealt 100 · took 35'),
     ).toBeOnTheScreen()
+  })
+  it('reads each match aloud as one sentence, without the dots', async () => {
+    await render(
+      <StatsScreen stats={played(rookieWin, hotSeat)} onBack={jest.fn()} />,
+    )
+
+    expect(
+      screen
+        .getAllByTestId('recent-match')
+        .map((row) => row.props.accessibilityLabel),
+    ).toEqual([
+      'Hot-seat, P2 won. Tap, 6 rounds, P1 dealt 80, P2 dealt 100',
+      'Win vs Rookie AI. Guess, 4 rounds, dealt 100, took 35',
+    ])
+  })
+})
+
+describe('StatsScreen headings', () => {
+  it('marks the title and every section', async () => {
+    await render(<StatsScreen stats={played(rookieWin)} onBack={jest.fn()} />)
+
+    for (const name of ['Stats', 'AI ladder', 'Recent matches']) {
+      expect(screen.getByRole('header', { name })).toBeOnTheScreen()
+    }
+  })
+
+  it('marks the empty state', async () => {
+    await render(<StatsScreen stats={emptyStats()} onBack={jest.fn()} />)
+
+    expect(
+      screen.getByRole('header', { name: 'No matches yet' }),
+    ).toBeOnTheScreen()
+  })
+})
+
+describe('StatsScreen styles', () => {
+  setUpNativeStyles(
+    'components/stats/stats-screen.tsx',
+    'components/ui/text.tsx',
+  )
+
+  it('shows wins in the accent colour only above zero', async () => {
+    await render(
+      <StatsScreen
+        stats={played(rookieWin, rookieWin, regularLoss)}
+        onBack={jest.fn()}
+      />,
+    )
+
+    const winsColour = (label: RegExp, text: string): unknown =>
+      styleOf(within(screen.getByLabelText(label)).getByText(text)).color
+    expect(winsColour(/^All tiers/, '2 W')).toBe(colors.accent.DEFAULT)
+    expect(winsColour(/^Rookie/, '2 W')).toBe(colors.accent.DEFAULT)
+    expect(winsColour(/^Regular/, '0 W')).toBe(colors.foreground.DEFAULT)
+  })
+
+  it('sets the records in equal-width digits', async () => {
+    await render(<StatsScreen stats={played(rookieWin)} onBack={jest.fn()} />)
+
+    const record = within(screen.getByLabelText(/^Rookie/)).getByText(
+      '1 W · 0 L',
+    )
+    expect(styleOf(record).fontVariant).toEqual(['tabular-nums'])
+  })
+
+  it('puts the totals two to a row, or one at accessibility text sizes', async () => {
+    await setFontScale(1)
+    await render(<StatsScreen stats={played(rookieWin)} onBack={jest.fn()} />)
+    const basis = (): unknown =>
+      styleOf(screen.getByLabelText('Matches played: 1')).flexBasis
+
+    expect(basis()).toBe('40%')
+    await setFontScale(3)
+    expect(basis()).toBe('100%')
+  })
+
+  it('wraps a ladder row that is too narrow for its text', async () => {
+    await render(<StatsScreen stats={emptyStats()} onBack={jest.fn()} />)
+
+    for (const label of [/^Rookie/, /^Regular/, /^Pro/, /^Maestro/]) {
+      expect(styleOf(screen.getByLabelText(label))).toMatchObject({
+        flexWrap: 'wrap',
+        columnGap: 7,
+        rowGap: 7,
+      })
+    }
   })
 })

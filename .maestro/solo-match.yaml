@@ -11,4 +11,4 @@ name: Solo match
 - assertVisible: 'Matches played: 1'
 - assertVisible:
     id: recent-match
-- assertVisible: '(Win|Loss) vs Rookie AI'
+- assertVisible: '(Win|Loss) vs Rookie AI.*'

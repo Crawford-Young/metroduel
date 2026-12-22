@@ -27,7 +27,7 @@ The menu has **Play**, **Stats** and **Settings**. Play opens match setup, where
 - The match ends when a player reaches 0 HP.
 - **Second Wind** (solo only, once per match): when you would lose and ads can play, watch a rewarded ad to come back on 80 HP. Until the revived match ends, the defeat stands: leave or close the app and it counts as a loss.
 
-**Stats** keeps matches played, hot-seat matches, your current and best solo win streak, a win–loss record per AI tier, and the last 20 matches. **Settings** has Sound (while it is off, Listen is silent and guess mode becomes a blind guess), Haptics (saved, but nothing vibrates yet), a Privacy options row when your ad-consent region requires one, and Reset stats. Resetting also re-locks the AI ladder, because unlocks come from tier wins.
+**Stats** keeps matches played, hot-seat matches, your current and best solo win streak, a win–loss record per AI tier and across the ladder, and the last 20 matches. **Settings** has Sound (while it is off, Listen is silent and guess mode becomes a blind guess), Haptics (saved, but nothing vibrates yet), a Privacy options row when your ad-consent region requires one, and Reset stats. Resetting also re-locks the AI ladder, because unlocks come from tier wins.
 
 Stats and settings live on the device (MMKV) and survive a relaunch. There is no account and no backend.
 
@@ -83,7 +83,7 @@ src/
     stats/        the stats screen
     settings/     the settings screen
     ui/           primitives: AppText, Button, Choice, Screen, PageHeader
-  hooks/          match loop, AI turn, tap tempo, playback (native click, sound gate), meta store, colour scheme (dark unless the OS says light)
+  hooks/          match loop, AI turn, tap tempo, playback (native click, sound gate), meta store, colour scheme (dark unless the OS says light), large-text check
   lib/
     duel/         the ported Duel engine: types, scoring, AI tiers, guess picker
     match/        MetroDuel's layer over the engine: damage tallies, Second Wind

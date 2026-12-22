@@ -72,8 +72,12 @@ export function MatchScreen({
 
   if (config === null) {
     return (
-      <ScrollView contentContainerClassName="grow items-center justify-center px-6 py-8">
-        <MatchSetup stats={stats} onStart={setConfig} />
+      <ScrollView contentContainerClassName="grow">
+        <MatchSetup
+          stats={stats}
+          onStart={setConfig}
+          onBack={services.onExit}
+        />
       </ScrollView>
     )
   }

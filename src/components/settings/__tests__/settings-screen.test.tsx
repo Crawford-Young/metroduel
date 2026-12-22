@@ -11,6 +11,8 @@ import { withSoundGate } from '@/hooks/useSoundGatedPlayback'
 import type { TempoPlayback } from '@/hooks/useTempoPlayback'
 import type { ConsentSnapshot } from '@/lib/ads/sdk'
 import { emptyStats, type MatchRecord } from '@/lib/meta/stats'
+import { setFontScale } from '@/test-support/font-scale'
+import { setUpNativeStyles, styleOf } from '@/test-support/native-styles'
 
 function memoryStorage(): StateStorage {
   const data = new Map<string, string>()
@@ -94,6 +96,28 @@ describe('SettingsScreen — toggles', () => {
 
     expect(screen.getByRole('switch', { name: 'Sound' })).toBeChecked()
     expect(screen.getByRole('switch', { name: 'Haptics' })).not.toBeChecked()
+  })
+
+  it('tells VoiceOver each switch’s role, state and label', async () => {
+    await renderSettings(
+      <SettingsScreen
+        settings={{ sound: true, haptics: false }}
+        onChangeSettings={jest.fn()}
+        onResetStats={jest.fn()}
+        ads={fakeAds()}
+        onBack={jest.fn()}
+      />,
+    )
+
+    for (const [id, name, checked] of [
+      ['settings-sound', 'Sound', true],
+      ['settings-haptics', 'Haptics', false],
+    ] as const) {
+      const toggle = screen.getByTestId(id)
+      expect(toggle).toHaveProp('accessibilityRole', 'switch')
+      expect(toggle).toHaveProp('accessibilityLabel', name)
+      expect(toggle).toHaveProp('accessibilityState', { checked })
+    }
   })
 
   it('reports each toggle as a one-key settings patch', async () => {
@@ -250,6 +274,9 @@ describe('SettingsScreen — reset stats', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
 
     expect(onResetStats).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('header', { name: 'Reset all stats?' }),
+    ).toBeOnTheScreen()
     expect(screen.getByText(/re-locks the AI ladder/)).toBeOnTheScreen()
   })
 
@@ -298,5 +325,38 @@ describe('SettingsScreen — navigation', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }))
 
     expect(onBack).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SettingsScreen — at large text', () => {
+  setUpNativeStyles('components/settings/settings-screen.tsx')
+
+  it('puts text beside its switch, or above it at accessibility text sizes', async () => {
+    await setFontScale(1)
+    await renderSettings(
+      <BoundSettings store={createMetaStore(memoryStorage())} />,
+    )
+    const row = (): unknown =>
+      styleOf(screen.getByTestId('settings-sound-row')).flexDirection
+
+    expect(row()).toBe('row')
+    await setFontScale(3)
+    expect(row()).not.toBe('row')
+  })
+
+  it('sizes the reset buttons by their labels, so the row can wrap', async () => {
+    await renderSettings(
+      <BoundSettings store={createMetaStore(memoryStorage())} />,
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
+
+    for (const name of ['Cancel', 'Reset stats']) {
+      const button = screen.getByRole('button', { name })
+      // A zero basis (flex-1) would always "fit" and break the label mid-word.
+      expect(styleOf(button).flexGrow).toBe(1)
+      expect(styleOf(button).flexBasis).toBeUndefined()
+      expect(styleOf(button).maxWidth).toBe('100%')
+      expect(button.parent && styleOf(button.parent).flexWrap).toBe('wrap')
+    }
   })
 })

@@ -62,13 +62,13 @@ describe('Choice height', () => {
     await render(
       <Choice
         title="Rookie"
-        className="min-h-16"
+        className="min-h-[80px]"
         selected
         onSelect={jest.fn()}
       />,
     )
 
-    expect(styleOf(screen.getByRole('radio')).minHeight).toBe(56)
+    expect(styleOf(screen.getByRole('radio')).minHeight).toBe(80)
   })
 })
 

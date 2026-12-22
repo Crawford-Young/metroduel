@@ -31,7 +31,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - The stack has no header: sub-pages draw `PageHeader` (Back + title), and Back is `router.dismissTo('/')` so a deep link still lands on the menu.
 - `settings.sound` reaches playback at the route: `match.tsx` passes `useMatchPlayback` (`withSoundGate` over `useTempoPlayback`), so the match components stay unaware of settings. `settings.haptics` is stored and toggled, but nothing reads it yet (expo-haptics is not installed).
 - Consent is gathered by `ads.start()`, called only from the root layout: at launch, and on each return to the menu. Once a flow has succeeded, later calls don't gather again; a failed one (offline launch) is retried on that next return, so a retry only ever starts on the menu (a slow one can still finish over the next screen). The settings screen reads `ads.currentConsent()` for the Privacy options row: it never runs a flow, and waits for the launch call while that is in flight or not yet made.
-- Maestro flows (`.maestro/`) take the bundle identifier as `APP_ID` and run with ads off. Button labels render as written (sentence case, verb first), so flows match them exactly; only the `label` text variant is uppercase and needs a `(?i)` pattern.
+- Maestro flows (`.maestro/`) take the bundle identifier as `APP_ID` and run with ads off. Button labels render as written (sentence case, verb first), so flows match them exactly; only the `label` text variant is uppercase and needs a `(?i)` pattern. Rows labelled as one VoiceOver stop (the stats rows) are one element to Maestro too, so flows match the spoken label, not the drawn text.
 
 ## Native-module note
 
@@ -44,11 +44,13 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - Jest coverage is enforced at 100% (branches/functions/lines/statements) scoped to `src/lib/**` and `src/hooks/**`.
 - Conventional Commits (commitlint + husky). Co-Authored-By trailer on every commit.
 - Theme: dark-first, light supported. Semantic colour tokens live in `src/theme/colors.json` (a light `DEFAULT` and a `dark` shade each), fed into `tailwind.config.js`; pair them as `bg-x dark:bg-x-dark`. The primitives in `src/components/ui/` (`AppText`, `Button`, `Choice`, `Screen`) hold the pairings, so screens rarely spell colours out.
-- Contrast is a test: `src/theme/__tests__/colors.test.ts` holds every pair the primitives draw to 4.5:1 for text and 3:1 for borders in both themes. A new pairing gets a row there. `border` is an outline colour, not a fill: accent on it is under 2:1.
+- Contrast is a test: `src/theme/__tests__/colors.test.ts` holds every pair the primitives draw to 4.5:1 for text and 3:1 for borders in both themes. A new pairing gets a row there. `border` is an outline colour, not a fill behind anything that must be read: accent on it is under 2:1. (The switch's off track uses it: the white thumb and its position carry the state.)
 - Colour scheme: read it only through `useAppColorScheme` (never NativeWind's or React Native's `useColorScheme`). It makes no preference mean dark on native; browsers report that as light.
-- Sizes: NativeWind's rem is 14 on native and 16 on web, so web pictures overstate rem sizes. Touch targets use `min-h-[44px]`; `Button` and `Choice` already do.
+- Sizes: NativeWind's rem is 14 on native and 16 on web, so web pictures overstate rem sizes. Touch targets use `min-h-[44px]`; `Button` and `Choice` already do, unless their `className` sets its own `min-h-*`.
+- Large text: screens must scroll and break only between words up to iOS's largest accessibility size (3.571x, `RCTUtils.mm`). Two cards or pills side by side stack when `useLargeText()` is true, as does a switch under its text; a page title shrinks to one line; two buttons side by side sit in a `flex-wrap` row and take `max-w-full grow`, not `flex-1`, whose zero basis never wraps. RN's Jest preset reports a font scale of 2, so a test that depends on it calls `setFontScale` (`src/test-support/`).
 - Fixed-width digits: pass `TABULAR_NUMS` (`src/components/ui/text.tsx`) as a `style`; the `tabular-nums` class does nothing on native.
-- `src/test-support/`: `native-styles.js` compiles classes with the app's Tailwind config so a test can assert the native style (`min-h-[44px]` really is 44); `appearance.ts` is a fake OS colour scheme.
+- A pill `Choice` only speaks its `hint`, so match setup draws the picked pill's hint under the pair instead and passes that pill none.
+- `src/test-support/`: `native-styles.js` compiles classes with the app's Tailwind config so a test can assert the native style (`min-h-[44px]` really is 44); `appearance.ts` is a fake OS colour scheme; `font-scale.ts` sets the OS text size.
 - Screens never import native-backed hooks (`useTempoPlayback`) or app singletons (`appAds`, the meta store) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`, `ads`, `onRecord`, `onPending`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
 
 ## Setup and CI

@@ -20,4 +20,15 @@ describe('PageHeader', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('header', { name: 'Stats' })).toBeOnTheScreen()
   })
+
+  it('drops a title that is too wide at large text under Back', async () => {
+    await render(<PageHeader title="Settings" onBack={jest.fn()} />)
+
+    const row = screen.getByRole('button', { name: 'Back' }).parent
+    expect(row && styleOf(row).flexWrap).toBe('wrap')
+    // Still too wide on its own line at the largest size: shrink, don't break.
+    const title = screen.getByRole('header', { name: 'Settings' })
+    expect(title).toHaveProp('numberOfLines', 1)
+    expect(title).toHaveProp('adjustsFontSizeToFit', true)
+  })
 })

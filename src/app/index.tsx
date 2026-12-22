@@ -1,24 +1,47 @@
 import { Link } from 'expo-router'
-import { View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 
 import { Button } from '@/components/ui/button'
 import { Screen } from '@/components/ui/screen'
 import { AppText } from '@/components/ui/text'
 
-const MENU_BUTTON = 'w-56 px-6 py-4'
+const MENU_BUTTON = 'px-6 py-4'
+
+// One bar of four, the tall accented tick being the downbeat. Whole-point sizes
+// in px, so the edges land on device pixels.
+const TICK = 'w-[3px] rounded-full'
+const BEAT = `h-[24px] bg-muted-foreground dark:bg-muted-foreground-dark ${TICK}`
+const TICKS = [
+  `h-[44px] bg-accent dark:bg-accent-dark ${TICK}`,
+  BEAT,
+  BEAT,
+  BEAT,
+] as const
 
 /** The menu: Play, plus the player's record and the settings. */
 export default function HomeScreen(): React.JSX.Element {
   return (
     <Screen>
-      <View className="flex-1 items-center justify-center gap-12 px-6">
-        <View className="items-center gap-2">
-          <AppText variant="title" accessibilityRole="header">
-            MetroDuel
-          </AppText>
-          <AppText variant="label">Tempo battles</AppText>
+      <ScrollView
+        testID="home-scroll"
+        contentContainerClassName="grow items-center justify-center gap-10 px-6 py-8"
+      >
+        <View className="items-center gap-6">
+          <Emblem />
+          <View className="items-center gap-2">
+            <AppText
+              variant="title"
+              accessibilityRole="header"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              MetroDuel
+            </AppText>
+            <AppText variant="label">Tempo battles</AppText>
+          </View>
         </View>
-        <View className="items-center gap-4">
+        {/* As wide as the widest label once large text outgrows 14rem. */}
+        <View className="min-w-56 max-w-full gap-4">
           <Link href="/match" asChild>
             <Button label="Play" testID="menu-play" className={MENU_BUTTON} />
           </Link>
@@ -39,7 +62,22 @@ export default function HomeScreen(): React.JSX.Element {
             />
           </Link>
         </View>
-      </View>
+      </ScrollView>
     </Screen>
+  )
+}
+
+/** Four metronome ticks above the title; decoration, so VoiceOver skips it. */
+function Emblem(): React.JSX.Element {
+  return (
+    <View
+      testID="home-emblem"
+      aria-hidden
+      className="flex-row items-end gap-[9px]"
+    >
+      {TICKS.map((tick, i) => (
+        <View key={i} className={tick} />
+      ))}
+    </View>
   )
 }

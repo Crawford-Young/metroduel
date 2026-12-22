@@ -1,4 +1,9 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library'
+import {
+  fireEvent,
+  renderRouter,
+  screen,
+  within,
+} from 'expo-router/testing-library'
 import { Text } from 'react-native'
 
 import HomeScreen from '@/app/index'
@@ -27,6 +32,34 @@ describe('home route', () => {
     for (const name of ['Play', 'Stats', 'Settings']) {
       expect(screen.getByRole('link', { name })).toBeOnTheScreen()
     }
+  })
+
+  it('draws a four-tick emblem that VoiceOver skips', async () => {
+    await renderHome()
+
+    expect(screen.queryByTestId('home-emblem')).toBeNull()
+    const emblem = screen.getByTestId('home-emblem', {
+      includeHiddenElements: true,
+    })
+    expect(emblem.children).toHaveLength(4)
+  })
+
+  it('scrolls, so large text or a short phone clips nothing', async () => {
+    await renderHome()
+
+    expect(
+      within(screen.getByTestId('home-scroll')).getByRole('link', {
+        name: 'Settings',
+      }),
+    ).toBeOnTheScreen()
+  })
+
+  it('shrinks the name to one line instead of breaking it at large text', async () => {
+    await renderHome()
+
+    const title = screen.getByRole('header', { name: 'MetroDuel' })
+    expect(title).toHaveProp('numberOfLines', 1)
+    expect(title).toHaveProp('adjustsFontSizeToFit', true)
   })
 
   it.each([
