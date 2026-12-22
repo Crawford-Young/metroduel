@@ -20,7 +20,7 @@ name: Persistence across relaunch
 - tapOn:
     id: menu-stats
 - assertVisible: 'Matches played: 1'
-- assertVisible: '(Win|Loss) vs Rookie AI'
+- assertVisible: '(Win|Loss) vs Rookie AI.*'
 - tapOn:
     id: page-back
 - tapOn:

@@ -10,5 +10,5 @@ name: Hot-seat match
     id: menu-stats
 - assertVisible: 'Matches played: 1'
 - assertVisible: 'Hot-seat matches: 1'
-- assertVisible: 'Hot-seat · P[12] won'
+- assertVisible: 'Hot-seat, P[12] won.*'
 - assertVisible: 'Rookie: 0 wins, 0 losses'

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { AppText } from '@/components/ui/text'
 import { useAppColorScheme } from '@/hooks/useAppColorScheme'
+import { useLargeText } from '@/hooks/useLargeText'
 import type { MetaSettings } from '@/hooks/useMetaStore'
 import type { ConsentSnapshot } from '@/lib/ads/sdk'
 import colors from '@/theme/colors.json'
@@ -62,7 +63,7 @@ export function SettingsScreen({
   return (
     <View className="flex-1">
       <PageHeader title="Settings" onBack={onBack} />
-      <ScrollView contentContainerClassName="w-full max-w-sm gap-8 self-center px-6 py-6">
+      <ScrollView contentContainerClassName="w-full max-w-[480px] gap-8 self-center px-6 py-6">
         <View className={SECTION}>
           <AppText variant="label" accessibilityRole="header">
             Feedback
@@ -106,23 +107,25 @@ export function SettingsScreen({
             <View
               className={`gap-4 border-danger dark:border-danger-dark ${CARD}`}
             >
-              <AppText variant="heading">Reset all stats?</AppText>
-              <AppText variant="muted">
-                This clears your matches, streaks and win–loss records, and
-                re-locks the AI ladder: only Rookie stays open. It can’t be
-                undone.
+              <AppText variant="heading" accessibilityRole="header">
+                Reset all stats?
               </AppText>
-              <View className="flex-row gap-3">
+              <AppText variant="muted">
+                This clears your matches, streaks, wins and losses, and re-locks
+                the AI ladder: only Rookie stays open. It can’t be undone.
+              </AppText>
+              {/* Sized by their labels, so large text wraps them onto two lines. */}
+              <View className="flex-row flex-wrap gap-3">
                 <Button
                   label="Cancel"
                   variant="outline"
-                  className="flex-1 px-4 py-3"
+                  className="max-w-full grow px-4 py-3"
                   onPress={() => setConfirming(false)}
                 />
                 <Button
                   label="Reset stats"
                   variant="danger"
-                  className="flex-1 px-4 py-3"
+                  className="max-w-full grow px-4 py-3"
                   onPress={() => {
                     onResetStats()
                     setConfirming(false)
@@ -171,14 +174,20 @@ function ToggleRow({
   const light = useAppColorScheme() === 'light'
   const track = light ? colors.border.DEFAULT : colors.border.dark
   const on = light ? colors.accent.DEFAULT : colors.accent.dark
+  // Beside the switch, a long word of large text would break in the middle.
+  const [row, text] = useLargeText()
+    ? ['items-start gap-3', 'gap-1']
+    : ['flex-row items-center gap-4', 'flex-1 gap-1']
   return (
-    <View className={`flex-row items-center gap-4 ${CARD}`}>
-      <View className="flex-1 gap-1">
+    <View testID={`${testID}-row`} className={`${row} ${CARD}`}>
+      <View className={text}>
         <AppText variant="heading">{label}</AppText>
         <AppText variant="muted">{hint}</AppText>
       </View>
       <Switch
         testID={testID}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: value }}
         accessibilityLabel={label}
         accessibilityHint={hint}
         value={value}

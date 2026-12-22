@@ -1,7 +1,8 @@
 import { ScrollView, Text, View } from 'react-native'
 
 import { PageHeader } from '@/components/ui/page-header'
-import { AppText } from '@/components/ui/text'
+import { AppText, TABULAR_NUMS } from '@/components/ui/text'
+import { useLargeText } from '@/hooks/useLargeText'
 import { AI_TIERS, type AiTier } from '@/lib/duel/ai'
 import { AI_TIER_LABELS } from '@/lib/duel/opponent'
 import type { DuelMode } from '@/lib/duel/types'
@@ -9,6 +10,7 @@ import {
   isTierUnlocked,
   type MatchRecord,
   type MetaStats,
+  type TierStats,
 } from '@/lib/meta/stats'
 
 const MODE_LABELS: Readonly<Record<DuelMode, string>> = {
@@ -16,11 +18,20 @@ const MODE_LABELS: Readonly<Record<DuelMode, string>> = {
   guess: 'Guess',
 }
 
+const NBSP = '\u00a0'
+/** Between drawn facts, never starting a line; spoken labels use commas. */
+const DOT = `${NBSP}· `
+
 const CARD =
   'rounded-2xl border border-border px-4 py-3 dark:border-border-dark'
+// Name left, value right; the value drops to its own line when they don't fit.
+const LADDER_ROW = `flex-row flex-wrap items-center justify-between gap-2 ${CARD}`
 
 const count = (n: number, one: string, many: string): string =>
   `${n} ${n === 1 ? one : many}`
+
+const spokenRecord = ({ wins, losses }: TierStats): string =>
+  `${count(wins, 'win', 'wins')}, ${count(losses, 'loss', 'losses')}`
 
 export interface StatsScreenProps {
   readonly stats: MetaStats
@@ -36,12 +47,14 @@ export function StatsScreen({
   return (
     <View className="flex-1">
       <PageHeader title="Stats" onBack={onBack} />
-      <ScrollView contentContainerClassName="w-full max-w-sm gap-8 self-center px-6 py-6">
+      <ScrollView contentContainerClassName="w-full max-w-[480px] gap-8 self-center px-6 py-6">
         {fresh ? (
           <View className={`items-center gap-2 py-6 ${CARD}`}>
-            <AppText variant="heading">No matches yet</AppText>
+            <AppText variant="heading" accessibilityRole="header">
+              No matches yet
+            </AppText>
             <AppText variant="muted" className="text-center">
-              Finish a match and your record shows up here.
+              Finish a match to start your record.
             </AppText>
           </View>
         ) : (
@@ -53,7 +66,10 @@ export function StatsScreen({
           </View>
         )}
 
-        <Section title="AI ladder">
+        <Section
+          title="AI ladder"
+          aside={fresh ? null : <LadderTotal stats={stats} />}
+        >
           {AI_TIERS.map((tier, i) => (
             <TierRow
               key={tier}
@@ -78,16 +94,22 @@ export function StatsScreen({
 
 function Section({
   title,
+  aside = null,
   children,
 }: {
   readonly title: string
+  /** Sits at the right end of the title's line. */
+  readonly aside?: React.ReactNode
   readonly children: React.ReactNode
 }): React.JSX.Element {
   return (
     <View className="gap-3">
-      <AppText variant="label" accessibilityRole="header">
-        {title}
-      </AppText>
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <AppText variant="label" accessibilityRole="header">
+          {title}
+        </AppText>
+        {aside}
+      </View>
       {children}
     </View>
   )
@@ -100,15 +122,55 @@ function Total({
   readonly label: string
   readonly value: number
 }): React.JSX.Element {
+  const basis = useLargeText() ? 'basis-full' : 'basis-[40%]'
   return (
     <View
       accessible
       accessibilityLabel={`${label}: ${value}`}
-      className={`grow basis-[40%] gap-1 ${CARD}`}
+      className={`grow gap-1 ${basis} ${CARD}`}
     >
       <AppText variant="stat">{value}</AppText>
       <AppText variant="muted">{label}</AppText>
     </View>
+  )
+}
+
+/** Wins and losses over every AI tier. */
+function LadderTotal({
+  stats,
+}: {
+  readonly stats: MetaStats
+}): React.JSX.Element {
+  const total = AI_TIERS.reduce<TierStats>(
+    (sum, tier) => ({
+      wins: sum.wins + stats.tiers[tier].wins,
+      losses: sum.losses + stats.tiers[tier].losses,
+    }),
+    { wins: 0, losses: 0 },
+  )
+  return (
+    // The right padding lines it up with the records in the cards below.
+    <View
+      accessible
+      accessibilityLabel={`All tiers: ${spokenRecord(total)}`}
+      className="pr-4"
+    >
+      <WinLoss {...total} />
+    </View>
+  )
+}
+
+/** "3 W · 1 L", with the wins in the accent colour once there are any. */
+function WinLoss({ wins, losses }: TierStats): React.JSX.Element {
+  const tone =
+    wins > 0
+      ? 'text-accent dark:text-accent-dark'
+      : 'text-foreground dark:text-foreground-dark'
+  return (
+    <AppText style={TABULAR_NUMS}>
+      <Text className={`font-semibold ${tone}`}>{`${wins}${NBSP}W`}</Text>
+      {`${DOT}${losses}${NBSP}L`}
+    </AppText>
   )
 }
 
@@ -130,7 +192,7 @@ function TierRow({
         accessible
         accessibilityLabel={`${label}, locked. ${unlockHint}`}
         accessibilityState={{ disabled: true }}
-        className={`flex-row items-center justify-between border-dashed ${CARD}`}
+        className={`border-dashed ${LADDER_ROW}`}
       >
         {/* Dimmed by colour, not opacity: the unlock hint must stay readable. */}
         <Text className="text-base font-semibold text-muted-foreground dark:text-muted-foreground-dark">
@@ -140,21 +202,15 @@ function TierRow({
       </View>
     )
   }
-  const { wins, losses } = stats.tiers[tier]
+  const record = stats.tiers[tier]
   return (
     <View
       accessible
-      accessibilityLabel={`${label}: ${count(wins, 'win', 'wins')}, ${count(
-        losses,
-        'loss',
-        'losses',
-      )}`}
-      className={`flex-row items-center justify-between ${CARD}`}
+      accessibilityLabel={`${label}: ${spokenRecord(record)}`}
+      className={LADDER_ROW}
     >
       <AppText variant="heading">{label}</AppText>
-      <AppText variant="body" className="tabular-nums">
-        {`${wins} W · ${losses} L`}
-      </AppText>
+      <WinLoss {...record} />
     </View>
   )
 }
@@ -171,19 +227,29 @@ function RecentMatch({
   const won = match.winner === 0
   const headline =
     match.opponent === 'hotseat'
-      ? `Hot-seat · P${match.winner + 1} won`
-      : `${won ? 'Win' : 'Loss'} vs ${AI_TIER_LABELS[match.opponent]} AI`
-  const detail = hotSeat
-    ? `${mode} · ${rounds} · P1 dealt ${match.damageDealt} · P2 dealt ${match.damageTaken}`
-    : `${mode} · ${rounds} · dealt ${match.damageDealt} · took ${match.damageTaken}`
+      ? ['Hot-seat', `P${match.winner + 1} won`]
+      : [`${won ? 'Win' : 'Loss'} vs ${AI_TIER_LABELS[match.opponent]} AI`]
+  const damage = hotSeat
+    ? [`P1 dealt ${match.damageDealt}`, `P2 dealt ${match.damageTaken}`]
+    : [`dealt ${match.damageDealt}`, `took ${match.damageTaken}`]
+  const detail = [mode, rounds, ...damage]
   const tone =
     hotSeat || won
       ? 'text-foreground dark:text-foreground-dark'
       : 'text-muted-foreground dark:text-muted-foreground-dark'
   return (
-    <View testID="recent-match" className={`gap-1 ${CARD}`}>
-      <Text className={`text-base font-semibold ${tone}`}>{headline}</Text>
-      <AppText variant="muted">{detail}</AppText>
+    <View
+      testID="recent-match"
+      accessible
+      accessibilityLabel={`${headline.join(', ')}. ${detail.join(', ')}`}
+      className={`gap-1 ${CARD}`}
+    >
+      <Text className={`text-base font-semibold ${tone}`}>
+        {headline.join(DOT)}
+      </Text>
+      <AppText variant="muted" style={TABULAR_NUMS}>
+        {detail.map((fact) => fact.replaceAll(' ', NBSP)).join(DOT)}
+      </AppText>
     </View>
   )
 }

@@ -17,7 +17,9 @@ export function ChoiceGroup({
 }: ChoiceGroupProps): React.JSX.Element {
   return (
     <View className="w-full gap-2">
-      <AppText variant="label">{label}</AppText>
+      <AppText variant="label" accessibilityRole="header">
+        {label}
+      </AppText>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
