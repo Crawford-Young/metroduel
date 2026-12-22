@@ -45,9 +45,9 @@ export function StatsScreen({
 }: StatsScreenProps): React.JSX.Element {
   const fresh = stats.matchesPlayed === 0
   return (
-    <View className="flex-1">
+    <ScrollView testID="stats-scroll" className="flex-1">
       <PageHeader title="Stats" onBack={onBack} />
-      <ScrollView contentContainerClassName="w-full max-w-[480px] gap-8 self-center px-6 py-6">
+      <View className="w-full max-w-[480px] gap-8 self-center px-6 py-6">
         {fresh ? (
           <View className={`items-center gap-2 py-6 ${CARD}`}>
             <AppText variant="heading" accessibilityRole="header">
@@ -87,8 +87,8 @@ export function StatsScreen({
             ))}
           </Section>
         )}
-      </ScrollView>
-    </View>
+      </View>
+    </ScrollView>
   )
 }
 

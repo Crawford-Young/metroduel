@@ -170,6 +170,8 @@ describe('StatsScreen — with matches played', () => {
     expect(drawn()).toContain('P1\u00a0dealt\u00a080')
     await setFontScale(3)
     expect(drawn()).toContain('P1 dealt 80')
+    // The dot stays with the fact before it, so no line starts with one.
+    expect(drawn()).toContain('80\u00a0· ')
   })
 
   it('reads each match aloud as one sentence, without the dots', async () => {
@@ -250,7 +252,9 @@ describe('StatsScreen styles', () => {
   it('keeps the all-tiers total inside the screen, so it can wrap', async () => {
     await render(<StatsScreen stats={played(rookieWin)} onBack={jest.fn()} />)
 
-    expect(styleOf(screen.getByLabelText(/^All tiers/)).maxWidth).toBe('100%')
+    const total = screen.getByLabelText(/^All tiers/)
+    expect(styleOf(total).maxWidth).toBe('100%')
+    expect(total.parent && styleOf(total.parent).flexWrap).toBe('wrap')
   })
 
   it('sets a recent match in equal-width digits', async () => {
@@ -259,6 +263,16 @@ describe('StatsScreen styles', () => {
     expect(styleOf(screen.getByText(/dealt 100/)).fontVariant).toEqual([
       'tabular-nums',
     ])
+  })
+
+  it('scrolls the title with the page, so it never crowds a small screen', async () => {
+    await render(<StatsScreen stats={emptyStats()} onBack={jest.fn()} />)
+
+    expect(
+      within(screen.getByTestId('stats-scroll')).getByRole('header', {
+        name: 'Stats',
+      }),
+    ).toBeOnTheScreen()
   })
 
   it('wraps a ladder row that is too narrow for its text', async () => {
