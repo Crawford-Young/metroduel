@@ -153,7 +153,7 @@ Build again after any change to a native dependency, `app.json` or `app.config.j
 5. Read Apple's email about the upload. The audio library contains microphone code that the app never calls, so Apple may ask for `NSMicrophoneUsageDescription` (ITMS-90683). If it does, add one under `ios.infoPlist` in `app.json`.
 6. Test the TestFlight build on a phone, then send it for review from App Store Connect.
 
-What the App Store listing still needs is in [`docs/store-checklist.md`](./docs/store-checklist.md).
+What the App Store listing still needs is in [`docs/store-checklist.md`](./docs/store-checklist.md). Drafts of the [privacy policy](./docs/privacy-policy.md) and [support page](./docs/support.md) are next to it.
 
 ## Notes
 

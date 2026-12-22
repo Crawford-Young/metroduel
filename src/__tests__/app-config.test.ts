@@ -26,6 +26,12 @@ describe('app.config.js', () => {
     expect(iosAppId()).toBe(SAMPLE_ID)
   })
 
+  // Off by default in the plugin: the ads SDK then sends usage data at launch.
+  it('holds the ads SDK’s usage data back until consent starts the SDK', () => {
+    const { plugins } = appConfig({ config: {} })
+    expect(plugins[0][1].delayAppMeasurementInit).toBe(true)
+  })
+
   it('uses the AdMob app ID that is set, trimmed', () => {
     process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID = ` ${REAL_ID} `
     expect(iosAppId()).toBe(REAL_ID)
