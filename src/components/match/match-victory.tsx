@@ -32,7 +32,7 @@ export interface MatchVictoryProps extends RoundSummaryProps {
   readonly rounds: number
   /** Anything but 'none' disables every button; 'ad' also says so. */
   readonly pending: VictoryPending
-  /** Shown only in solo play, after player 1 falls, when an ad can play. */
+  /** Shown only in solo play, after player 1 falls, if an ad could play then. */
   readonly secondWind: SecondWindOffer | null
   readonly onRematch: () => void
   readonly onExit: () => void

@@ -25,7 +25,7 @@ The menu has **Play**, **Stats** and **Settings**. Play opens match setup, where
 - Both players start on 160 HP and answer the same target each round. The answer closer to the target wins the round; an equal distance is a tie and nobody takes damage.
 - The loser takes the gap between the two distances, times the winner's multiplier. A player's multiplier is 1 plus the rounds they have won, so a lead snowballs.
 - The match ends when a player reaches 0 HP.
-- **Second Wind** (solo only, once per match): when you would lose and ads can play, watch a rewarded ad to come back on 80 HP.
+- **Second Wind** (solo only, once per match): when you would lose and ads can play, watch a rewarded ad to come back on 80 HP. Until the revived match ends, the defeat stands: leave or close the app and it counts as a loss.
 
 **Stats** keeps matches played, hot-seat matches, your current and best solo win streak, a win–loss record per AI tier, and the last 20 matches. **Settings** has Sound (while it is off, Listen is silent and guess mode becomes a blind guess), Haptics (saved, but nothing vibrates yet), a Privacy options row when your ad-consent region requires one, and Reset stats. Resetting also re-locks the AI ladder, because unlocks come from tier wins.
 
