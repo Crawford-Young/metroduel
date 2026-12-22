@@ -35,7 +35,7 @@ Stats and settings live on the device (MMKV) and survive a relaunch. There is no
 
 - Node ^20.19.4, ^22.13.0 or >=24.3.0 (React Native 0.86 `engines`; CI uses 22)
 - pnpm (this repo is pnpm-only — never npm or yarn)
-- For device runs: an EAS dev build. The native modules (MMKV, audio-api, ads) do **not** run in Expo Go.
+- For device runs: an EAS dev build ([Building and releasing](#building-and-releasing)). The native modules (MMKV, audio-api, ads) do **not** run in Expo Go.
 
 ## Getting started
 
@@ -97,10 +97,10 @@ src/
 ## Testing
 
 - **Unit and screen tests:** `pnpm test` (Jest + React Native Testing Library). Screen components get their native hooks and singletons as props, so their tests load no native module.
-- **End-to-end:** Maestro flows in `.maestro/`. They need a dev build on a simulator or device (the native modules don't run in Expo Go):
+- **End-to-end:** Maestro flows in `.maestro/`. They need a Mac with the iOS simulator, and a release-mode build. A dev build opens on its list of dev servers, so the flows never reach the menu:
 
   ```sh
-  eas build --profile development --platform ios   # or a local prebuild
+  eas build --profile simulator --platform ios
   maestro test -e APP_ID=<ios bundle identifier> .maestro
   ```
 
@@ -111,6 +111,49 @@ src/
   | `persistence.yaml`   | a finished match and the Sound setting survive a relaunch           |
 
   `.maestro/subflows/` holds the shared match loops; `maestro test .maestro` runs only the top-level flows.
+
+## Building and releasing
+
+iOS only. Builds run on [EAS](https://docs.expo.dev/build/introduction/) with the profiles in `eas.json`:
+
+| Profile       | What you get                                                                                 |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| `development` | A dev client for registered iPhones. It loads the app from `pnpm start`.                     |
+| `preview`     | A release-mode build for registered iPhones, for performance and feel.                       |
+| `simulator`   | `preview` for the iOS simulator. The Maestro flows need this one.                            |
+| `production`  | The App Store build. EAS raises the build number, and the AdMob app ID must be the real one. |
+
+**Once, before the first build**
+
+1. Join the Apple Developer Program. Install the CLI with `npm install --global eas-cli` and run `eas login`.
+2. Add `ios.bundleIdentifier` to `app.json`. EAS can't write it for you, because `app.config.js` makes the config dynamic.
+3. Run `eas init`. It creates the EAS project and writes its ID and `owner` to `app.json`. Commit both.
+4. Register each test iPhone with `eas device:create`.
+
+**A dev build on a phone**
+
+1. `eas build --profile development --platform ios`, then open the install link on the phone. If iOS says Developer Mode is required, turn it on in Settings, Privacy & Security. The first build asks whether the app uses only standard encryption (it does) and saves the answer in `app.json`; commit it.
+2. `pnpm start`, then open the app and pick the dev server.
+
+Build again after any change to a native dependency, `app.json` or `app.config.js`. Everything else reloads from the dev server.
+
+**A release**
+
+1. Set the three `EXPO_PUBLIC_ADMOB_*` values for the `production` environment on EAS, once. They end up inside the app, so `plaintext` is fine:
+
+   ```sh
+   eas env:set production --name EXPO_PUBLIC_ADMOB_IOS_APP_ID --value <id> --visibility plaintext
+   ```
+
+   With the app ID unset, still one of Google's samples, or an ad unit ID by mistake, the production build fails on the builder. With either ad unit ID unset it builds, and ads are off.
+
+2. Raise `version` in `app.json`.
+3. `eas build --profile production --platform ios`
+4. `eas submit --profile production --platform ios` sends the build to TestFlight.
+5. Read Apple's email about the upload. The audio library contains microphone code that the app never calls, so Apple may ask for `NSMicrophoneUsageDescription` (ITMS-90683). If it does, add one under `ios.infoPlist` in `app.json`.
+6. Test the TestFlight build on a phone, then send it for review from App Store Connect.
+
+What the App Store listing still needs is in [`docs/store-checklist.md`](./docs/store-checklist.md).
 
 ## Notes
 
