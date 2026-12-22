@@ -15,8 +15,6 @@ module.exports = {
   testTimeout: 30_000,
   setupFiles: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: {
-    // Most specific first: Jest uses the first pattern that matches.
-    '^@/assets/(.*)$': '<rootDir>/assets/$1',
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   collectCoverageFrom: ['src/lib/**/*.{ts,tsx}', 'src/hooks/**/*.{ts,tsx}'],
