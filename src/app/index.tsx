@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Screen } from '@/components/ui/screen'
 import { AppText } from '@/components/ui/text'
 
-const MENU_BUTTON = 'px-6 py-4'
+// Side padding small enough that "Settings" fits a small phone at the largest text size.
+const MENU_BUTTON = 'px-4 py-4'
 
 // One bar of four, the tall accented tick being the downbeat. Whole-point sizes
 // in px, so the edges land on device pixels.
@@ -37,7 +38,9 @@ export default function HomeScreen(): React.JSX.Element {
             >
               MetroDuel
             </AppText>
-            <AppText variant="label">Tempo battles</AppText>
+            <AppText variant="label" className="max-w-full text-center">
+              Tempo battles
+            </AppText>
           </View>
         </View>
         {/* As wide as the widest label once large text outgrows 14rem. */}

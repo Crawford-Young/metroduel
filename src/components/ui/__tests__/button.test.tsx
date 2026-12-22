@@ -9,7 +9,8 @@ describe('Button', () => {
   setUpNativeStyles(
     'components/ui/button.tsx',
     'components/ui/min-target.ts',
-    'components/match/match-setup.tsx',
+    // Compiles the caller's class below.
+    'components/ui/__tests__/button.test.tsx',
   )
 
   it.each([undefined, 'px-4 py-2', 'w-56'])(
@@ -22,9 +23,9 @@ describe('Button', () => {
   )
 
   it('follows a taller min-h-* from the caller', async () => {
-    await render(<Button label="Start" className="min-h-[80px]" />)
+    await render(<Button label="Start" className="min-h-16" />)
 
-    expect(styleOf(screen.getByRole('button')).minHeight).toBe(80)
+    expect(styleOf(screen.getByRole('button')).minHeight).toBe(56)
   })
 
   it('shows the label as written, with no letter-spacing', async () => {
