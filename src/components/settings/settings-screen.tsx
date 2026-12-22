@@ -159,20 +159,22 @@ export function SettingsScreen({
   )
 }
 
-function ToggleRow({
-  label,
-  testID,
-  hint,
-  value,
-  onChange,
-}: {
+interface ToggleRowProps {
   readonly label: string
   /** For Maestro: the heading and the switch share the label text. */
   readonly testID: string
   readonly hint: string
   readonly value: boolean
   readonly onChange: (value: boolean) => void
-}): React.JSX.Element {
+}
+
+function ToggleRow({
+  label,
+  testID,
+  hint,
+  value,
+  onChange,
+}: ToggleRowProps): React.JSX.Element {
   // Switch takes colour values, not classes.
   const light = useAppColorScheme() === 'light'
   const track = light ? colors.border.DEFAULT : colors.border.dark

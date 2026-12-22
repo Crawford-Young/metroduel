@@ -92,16 +92,18 @@ export function StatsScreen({
   )
 }
 
-function Section({
-  title,
-  aside = null,
-  children,
-}: {
+interface SectionProps {
   readonly title: string
   /** Sits at the right end of the title's line. */
   readonly aside?: React.ReactNode
   readonly children: React.ReactNode
-}): React.JSX.Element {
+}
+
+function Section({
+  title,
+  aside = null,
+  children,
+}: SectionProps): React.JSX.Element {
   return (
     <View className="gap-3">
       <View className="flex-row flex-wrap items-center justify-between gap-2">
@@ -115,13 +117,12 @@ function Section({
   )
 }
 
-function Total({
-  label,
-  value,
-}: {
+interface TotalProps {
   readonly label: string
   readonly value: number
-}): React.JSX.Element {
+}
+
+function Total({ label, value }: TotalProps): React.JSX.Element {
   const basis = useLargeText() ? 'basis-full' : 'basis-[40%]'
   return (
     <View
@@ -135,12 +136,12 @@ function Total({
   )
 }
 
-/** Wins and losses over every AI tier. */
-function LadderTotal({
-  stats,
-}: {
+interface LadderTotalProps {
   readonly stats: MetaStats
-}): React.JSX.Element {
+}
+
+/** Wins and losses over every AI tier. */
+function LadderTotal({ stats }: LadderTotalProps): React.JSX.Element {
   const total = AI_TIERS.reduce<TierStats>(
     (sum, tier) => ({
       wins: sum.wins + stats.tiers[tier].wins,
@@ -174,15 +175,13 @@ function WinLoss({ wins, losses }: TierStats): React.JSX.Element {
   )
 }
 
-function TierRow({
-  tier,
-  stats,
-  below,
-}: {
+interface TierRowProps {
   readonly tier: AiTier
   readonly stats: MetaStats
   readonly below: AiTier | null
-}): React.JSX.Element {
+}
+
+function TierRow({ tier, stats, below }: TierRowProps): React.JSX.Element {
   const label = AI_TIER_LABELS[tier]
   // Rookie is always open, so a locked tier always has one below it.
   if (below !== null && !isTierUnlocked(stats, tier)) {
@@ -215,22 +214,21 @@ function TierRow({
   )
 }
 
-/** Solo reads from player 1's side (the phone's owner); hot-seat names the winner. */
-function RecentMatch({
-  match,
-}: {
+interface RecentMatchProps {
   readonly match: MatchRecord
-}): React.JSX.Element {
+}
+
+/** Solo reads from player 1's side (the phone's owner); hot-seat names the winner. */
+function RecentMatch({ match }: RecentMatchProps): React.JSX.Element {
   // A fact stays on one line until large text could make it wider than the card.
   const space = useLargeText() ? ' ' : NBSP
   const rounds = count(match.rounds, 'round', 'rounds')
   const mode = MODE_LABELS[match.mode]
   const hotSeat = match.opponent === 'hotseat'
   const won = match.winner === 0
-  const headline =
-    match.opponent === 'hotseat'
-      ? ['Hot-seat', `P${match.winner + 1} won`]
-      : [`${won ? 'Win' : 'Loss'} vs ${AI_TIER_LABELS[match.opponent]} AI`]
+  const headline = hotSeat
+    ? ['Hot-seat', `P${match.winner + 1} won`]
+    : [`${won ? 'Win' : 'Loss'} vs ${AI_TIER_LABELS[match.opponent]} AI`]
   const damage = hotSeat
     ? [`P1 dealt ${match.damageDealt}`, `P2 dealt ${match.damageTaken}`]
     : [`dealt ${match.damageDealt}`, `took ${match.damageTaken}`]

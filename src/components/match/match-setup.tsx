@@ -151,6 +151,13 @@ interface PillOption {
   readonly hint: string
 }
 
+interface PillGroupProps<T extends PillOption> {
+  readonly label: string
+  readonly options: readonly T[]
+  readonly isPicked: (option: T) => boolean
+  readonly onPick: (option: T) => void
+}
+
 /**
  * Two pills side by side (stacked at large text), then the picked one's hint: a
  * pill only speaks it.
@@ -160,12 +167,7 @@ function PillGroup<T extends PillOption>({
   options,
   isPicked,
   onPick,
-}: {
-  readonly label: string
-  readonly options: readonly T[]
-  readonly isPicked: (option: T) => boolean
-  readonly onPick: (option: T) => void
-}): React.JSX.Element {
+}: PillGroupProps<T>): React.JSX.Element {
   const width = useLargeText() ? 'basis-full' : ''
   return (
     <View className="gap-2">
