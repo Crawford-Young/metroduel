@@ -11,8 +11,11 @@ import colors from '@/theme/colors.json'
 
 /** The slice of the app's ads (appAds) this screen uses; a fake in tests. */
 export interface SettingsAds {
-  /** Resolves the current consent snapshot (shares the launch call if still running). */
-  readonly start: () => Promise<ConsentSnapshot>
+  /**
+   * Resolves the consent snapshot; never shows a form (waits for a start()
+   * that is running or not yet made).
+   */
+  readonly currentConsent: () => Promise<ConsentSnapshot>
   /** Shows the UMP privacy options form; resolves the snapshot after it. */
   readonly openPrivacyOptions: () => Promise<ConsentSnapshot>
 }
@@ -45,10 +48,8 @@ export function SettingsScreen({
   const [confirming, setConfirming] = useState(false)
   const [cleared, setCleared] = useState(false)
 
-  // Settings has no snapshot getter to read, so ask again; the call shares the
-  // launch-time flow if that is still running.
   useEffect(() => {
-    void ads.start().then((snapshot) => {
+    void ads.currentConsent().then((snapshot) => {
       setPrivacyRow(snapshot.privacyOptionsRequired)
     })
   }, [ads])

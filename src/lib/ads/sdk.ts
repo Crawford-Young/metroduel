@@ -7,8 +7,8 @@
 export interface ConsentSnapshot {
   /**
    * From the SDK: UMP says ads may be requested (consent given, or not
-   * required). From the controller's start() and openPrivacyOptions(): that,
-   * and the SDK has also initialized, so an ad can really be tried.
+   * required). From the controller: that, and the SDK has also initialized, so
+   * an ad can really be tried.
    */
   readonly canRequestAds: boolean
   /** The settings screen must offer a "privacy options" row. */

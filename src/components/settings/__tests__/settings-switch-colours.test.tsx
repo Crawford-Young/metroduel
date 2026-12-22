@@ -20,7 +20,7 @@ it('colours the switches for the app’s scheme: dark until the OS says light', 
       onChangeSettings={jest.fn()}
       onResetStats={jest.fn()}
       ads={{
-        start: async () => ({
+        currentConsent: async () => ({
           canRequestAds: true,
           privacyOptionsRequired: false,
         }),

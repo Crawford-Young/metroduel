@@ -278,6 +278,7 @@ describe('MatchScreen — hot-seat', () => {
       enabled: true,
       canShowAds: () => true,
       start: jest.fn(),
+      currentConsent: jest.fn(),
       openPrivacyOptions: jest.fn(),
       showRewarded: jest.fn(),
       showInterstitial: jest.fn(async () => true),

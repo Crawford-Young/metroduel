@@ -1,5 +1,5 @@
 import { act, renderRouter, screen } from 'expo-router/testing-library'
-import { useTheme } from 'expo-router'
+import { router, useTheme } from 'expo-router'
 import { Text } from 'react-native'
 
 import RootLayout from '@/app/_layout'
@@ -44,5 +44,38 @@ describe('root layout', () => {
 
     await act(async () => reportScheme('dark'))
     expect(screen.getByText('dark theme')).toBeOnTheScreen()
+  })
+
+  // start() is a no-op once consent is settled, so this is the offline retry.
+  it('calls start() again on each return to the menu, and nowhere else', async () => {
+    const start = jest.spyOn(appAds, 'start')
+    await renderRouter({
+      _layout: RootLayout,
+      index: () => <Text>home</Text>,
+      settings: () => <Text>settings</Text>,
+    })
+
+    await act(async () => router.push('/settings'))
+    expect(screen.getByText('settings')).toBeOnTheScreen()
+    expect(start).toHaveBeenCalledTimes(1)
+
+    await act(async () => router.dismissTo('/'))
+    expect(screen.getByText('home')).toBeOnTheScreen()
+    expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts the flow when a deep link skips the menu', async () => {
+    const start = jest.spyOn(appAds, 'start')
+    await renderRouter(
+      {
+        _layout: RootLayout,
+        index: () => <Text>home</Text>,
+        settings: () => <Text>settings</Text>,
+      },
+      { initialUrl: '/settings' },
+    )
+
+    expect(screen.getByText('settings')).toBeOnTheScreen()
+    expect(start).toHaveBeenCalledTimes(1)
   })
 })

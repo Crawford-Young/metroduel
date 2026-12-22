@@ -73,7 +73,7 @@ If any one of them is empty, ads are fully off: no ad code path runs and the ads
 ```
 src/
   app/            Expo Router routes: thin files that pass singletons and native hooks to screens
-    _layout.tsx   root stack and theme; starts the ads consent flow once per launch
+    _layout.tsx   root stack and theme; starts the ads consent flow (retried if it failed)
     index.tsx     the menu
     match.tsx     a match (MatchScreen + meta store + appAds + useMatchPlayback)
     stats.tsx     StatsScreen over the meta store

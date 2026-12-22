@@ -35,11 +35,11 @@ const PRIVACY_ROW: ConsentSnapshot = {
 }
 
 function fakeAds(snapshot: ConsentSnapshot = NO_PRIVACY_ROW): SettingsAds & {
-  start: jest.Mock
+  currentConsent: jest.Mock
   openPrivacyOptions: jest.Mock
 } {
   return {
-    start: jest.fn(async () => snapshot),
+    currentConsent: jest.fn(async () => snapshot),
     openPrivacyOptions: jest.fn(async () => snapshot),
   }
 }
@@ -201,7 +201,7 @@ describe('SettingsScreen — privacy options', () => {
       <BoundSettings store={createMetaStore(memoryStorage())} ads={ads} />,
     )
 
-    expect(ads.start).toHaveBeenCalled()
+    expect(ads.currentConsent).toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Privacy options' })).toBeNull()
   })
 

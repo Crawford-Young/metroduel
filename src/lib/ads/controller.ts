@@ -11,7 +11,8 @@ export const AD_LOAD_TIMEOUT_MS = 8000
 
 /**
  * Give up on a shown ad that never reports closing, so a stuck ad can't strand
- * the player: it counts as not shown, with no reward, and is destroyed.
+ * the player: it counts as not shown and is destroyed. A reward already earned
+ * is kept, since the player may just have left the end card open.
  */
 export const AD_MAX_SHOW_MS = 120_000
 
@@ -24,8 +25,19 @@ export interface AdsController {
   readonly enabled: boolean
   /** Consent allows ads and the SDK has started: a full-screen ad can be tried now. */
   readonly canShowAds: () => boolean
-  /** Runs the UMP consent flow and starts the SDK if ads are allowed. Safe to call once at launch. */
+  /**
+   * Runs the UMP consent flow, which may show a form, and starts the SDK if ads
+   * are allowed. Safe to call again: overlapping calls share one run, and once
+   * consent has been gathered only a failed SDK start is retried. Until then
+   * (say, an offline launch) each call tries the flow again.
+   */
   readonly start: () => Promise<ConsentSnapshot>
+  /**
+   * The consent snapshot, without running a flow or showing a form. Waits for
+   * a start() in progress, or for the first one if none has been made yet (a
+   * deep-linked screen's effects run before the root layout's).
+   */
+  readonly currentConsent: () => Promise<ConsentSnapshot>
   /** The settings consent row. */
   readonly openPrivacyOptions: () => Promise<ConsentSnapshot>
   /** Post-victory interstitial. Resolves true if one was shown. */
@@ -65,7 +77,6 @@ function play(
         clearTimeout(timer)
         showTimer = setTimeout(() => {
           shown = false
-          earned = false
           finish()
         }, maxShowMs)
         shown = true
@@ -91,6 +102,7 @@ const OFF_CONTROLLER: AdsController = {
   enabled: false,
   canShowAds: () => false,
   start: async () => NO_CONSENT,
+  currentConsent: async () => NO_CONSENT,
   openPrivacyOptions: async () => NO_CONSENT,
   showInterstitial: async () => false,
   showRewarded: async () => false,
@@ -113,7 +125,12 @@ export function createAdsController(
   let consent: ConsentSnapshot = NO_CONSENT
   let initialized = false
   let initializing: Promise<void> | null = null
+  let gathered = false
   let starting: Promise<ConsentSnapshot> | null = null
+  let markLaunched: () => void
+  const launched = new Promise<void>((resolve) => {
+    markLaunched = resolve
+  })
 
   // Shared in-flight promises: overlapping calls (e.g. a StrictMode double
   // effect) load the SDK and initialize it once. A failure clears the promise
@@ -157,14 +174,15 @@ export function createAdsController(
    * Overlapping flows (launch consent and the privacy form) each read the
    * shared UMP state when they complete, so the one that finishes last holds
    * the newest answer and wins, whatever order they were called in. A failed
-   * flow writes nothing and resolves to the last known state.
+   * flow writes nothing and resolves to the last known state. With nothing to
+   * ask, it only makes sure an allowed SDK is initialized.
    */
   const settle = async (
-    ask: (live: AdsSdk) => Promise<ConsentSnapshot>,
+    ask: ((live: AdsSdk) => Promise<ConsentSnapshot>) | null,
   ): Promise<ConsentSnapshot> => {
     try {
       const live = await getSdk()
-      consent = await ask(live)
+      if (ask) consent = await ask(live)
       if (consent.canRequestAds) await ensureInitialized(live)
     } catch {
       // SDK, consent or init failure: fall through to the last known state.
@@ -172,11 +190,23 @@ export function createAdsController(
     return snapshot()
   }
 
+  const gather = async (live: AdsSdk): Promise<ConsentSnapshot> => {
+    const answer = await live.gatherConsent()
+    gathered = true
+    return answer
+  }
+
   const start = (): Promise<ConsentSnapshot> => {
-    starting ??= settle((live) => live.gatherConsent()).finally(() => {
+    starting ??= settle(gathered ? null : gather).finally(() => {
       starting = null
     })
+    markLaunched()
     return starting
+  }
+
+  const currentConsent = async (): Promise<ConsentSnapshot> => {
+    await launched
+    return starting ?? snapshot()
   }
 
   const canShowAds = (): boolean =>
@@ -197,6 +227,7 @@ export function createAdsController(
     enabled: true,
     canShowAds,
     start,
+    currentConsent,
     openPrivacyOptions: () => settle((live) => live.showPrivacyOptions()),
     showInterstitial: async () =>
       (
