@@ -89,6 +89,7 @@ describe('MatchSetup', () => {
       <MatchScreen
         stats={emptyStats()}
         onExit={onExit}
+        onStart={jest.fn()}
         onRecord={jest.fn()}
         onPending={jest.fn()}
         ads={{

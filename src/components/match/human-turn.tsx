@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { View, type PressableProps } from 'react-native'
+import { View } from 'react-native'
 
+import { BEATS, TapPips } from '@/components/match/beat-pips'
 import { BpmPicker } from '@/components/match/bpm-picker'
 import { MatchStage } from '@/components/match/match-stage'
+import { TapPad } from '@/components/match/tap-pad'
 import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
 import { useArmed } from '@/hooks/useArmed'
@@ -16,14 +18,8 @@ import { DEFAULT_GUESS } from '@/lib/duel/guess'
 import type { DuelMode } from '@/lib/duel/types'
 
 // Same rules as the web DuelTurn.
-const REQUIRED_TAPS = 4
 const PLAYBACK_BEATS = 8
 const MAX_REPLAYS = 1
-
-// react-native-web holds onPressIn back 50 ms (and drops it for a quicker tap)
-// unless delayPressIn is 0. Native Pressable already fires on touch-down; the
-// prop is web-only, so it is absent from RN's Pressable types.
-const IMMEDIATE_PRESS_IN = { delayPressIn: 0 } as Partial<PressableProps>
 
 export interface HumanTurnProps {
   readonly player: string
@@ -55,7 +51,7 @@ export function HumanTurn({
   const [playsLeft, setPlaysLeft] = useState(MAX_REPLAYS + 1)
 
   const tapTempo = useTapTempoImpl({
-    requiredTaps: REQUIRED_TAPS,
+    requiredTaps: BEATS,
     onComplete: onSubmit,
   })
   const playback = useTempoPlaybackImpl()
@@ -65,7 +61,9 @@ export function HumanTurn({
 
   if (!revealed) {
     return (
+      // Its own key, so the turn starts fresh, scrolled to the top.
       <MatchStage
+        key="handoff"
         actions={
           <Button
             label="Ready"
@@ -76,7 +74,11 @@ export function HumanTurn({
         }
       >
         <View className="w-full max-w-sm items-center gap-6">
-          <AppText variant="title">{`${player}'s turn`}</AppText>
+          <AppText
+            variant="title"
+            accessibilityRole="header"
+            className="text-center"
+          >{`${player}'s turn`}</AppText>
           <AppText variant="muted" className="text-center">
             {`Other player, look away. Press Ready when ${player} is set.`}
           </AppText>
@@ -88,17 +90,24 @@ export function HumanTurn({
   if (mode === 'tap') {
     return (
       <MatchStage>
-        <View className="w-full max-w-sm items-center gap-6">
-          <AppText variant="label">Tap this tempo</AppText>
-          <AppText variant="display">{target}</AppText>
-          <AppText variant="label">{`${tapTempo.tapCount}/${REQUIRED_TAPS} taps`}</AppText>
-          {/* Taps land on press-in: touch-down is the beat, not the release. */}
-          <Button
-            label="Tap"
-            onPressIn={tapTempo.tap}
-            className="h-36 w-36"
-            {...IMMEDIATE_PRESS_IN}
-          />
+        <View className="w-full max-w-sm items-center gap-3">
+          <AppText
+            variant="label"
+            accessibilityRole="header"
+            className="text-center"
+          >
+            Tap this tempo
+          </AppText>
+          <View
+            accessible
+            accessibilityLabel={`${target} BPM`}
+            className="max-w-full flex-row flex-wrap items-baseline justify-center gap-x-2"
+          >
+            <AppText variant="display">{target}</AppText>
+            <AppText variant="label">BPM</AppText>
+          </View>
+          <TapPips taps={tapTempo.tapCount} />
+          <TapPad taps={tapTempo.tapCount} onTap={tapTempo.tap} />
         </View>
       </MatchStage>
     )
@@ -107,8 +116,16 @@ export function HumanTurn({
   return (
     <MatchStage>
       <View className="w-full max-w-sm items-center gap-6">
-        <AppText variant="label">Guess the tempo</AppText>
+        <AppText
+          variant="label"
+          accessibilityRole="header"
+          className="text-center"
+        >
+          Guess the tempo
+        </AppText>
         <Button
+          variant="outline"
+          accessibilityHint={`Plays ${PLAYBACK_BEATS} beats of the tempo to guess`}
           label={
             playsLeft <= MAX_REPLAYS ? `Listen (${playsLeft} left)` : 'Listen'
           }

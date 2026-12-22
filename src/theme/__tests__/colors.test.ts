@@ -17,6 +17,8 @@ const PAIRS: readonly (readonly [Token, Token, number])[] = [
   ['accent', 'background', TEXT_MIN],
   ['accent', 'muted', TEXT_MIN],
   ['danger', 'background', TEXT_MIN],
+  // The fill of a low health bar; the accent fill is covered above.
+  ['danger', 'muted', OUTLINE_MIN],
   // Button labels.
   ['background', 'accent', TEXT_MIN],
   ['background', 'danger', TEXT_MIN],

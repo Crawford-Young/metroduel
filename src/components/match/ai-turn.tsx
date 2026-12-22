@@ -1,12 +1,12 @@
-import { ActivityIndicator, View } from 'react-native'
+import { View } from 'react-native'
 
+import { PulsePips } from '@/components/match/beat-pips'
 import { AppText } from '@/components/ui/text'
 import { useAiTurn } from '@/hooks/useAiTurn'
-import { useAppColorScheme } from '@/hooks/useAppColorScheme'
+import { useAnnouncement } from '@/hooks/useAnnouncement'
 import type { AiTier } from '@/lib/duel/ai'
 import { AI_TIER_LABELS } from '@/lib/duel/opponent'
 import type { DuelMode } from '@/lib/duel/types'
-import colors from '@/theme/colors.json'
 
 export interface AiTurnProps {
   readonly tier: AiTier
@@ -24,17 +24,23 @@ export function AiTurn({
   onSubmit,
   rng,
 }: AiTurnProps): React.JSX.Element {
+  const thinking = `${AI_TIER_LABELS[tier]} AI is thinking…`
   useAiTurn({ tier, mode, target, onSubmit, rng })
-  // ActivityIndicator takes a colour prop, not a class (web ignores the class).
-  const spinner =
-    useAppColorScheme() === 'light' ? colors.accent.DEFAULT : colors.accent.dark
+  useAnnouncement(thinking)
 
   return (
     <View className="w-full max-w-sm items-center gap-6">
-      <AppText variant="label">{"Opponent's turn"}</AppText>
-      <ActivityIndicator size="large" color={spinner} />
-      <AppText variant="heading" className="text-center">
-        {`${AI_TIER_LABELS[tier]} AI is thinking…`}
+      <AppText variant="label" className="text-center">
+        {"Opponent's turn"}
+      </AppText>
+      <PulsePips />
+      <AppText
+        variant="heading"
+        accessibilityRole="header"
+        accessibilityLiveRegion="polite"
+        className="text-center"
+      >
+        {thinking}
       </AppText>
     </View>
   )

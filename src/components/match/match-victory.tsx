@@ -1,25 +1,38 @@
-import { useEffect } from 'react'
-import { AccessibilityInfo, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
 import { MatchStage } from '@/components/match/match-stage'
 import {
   DamageLine,
   RoundAnswers,
+  roundSpoken,
+  winLine,
   type RoundSummaryProps,
 } from '@/components/match/round-summary'
 import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
+import { useAnnouncement } from '@/hooks/useAnnouncement'
 import { useArmed } from '@/hooks/useArmed'
 import type { PlayerIndex } from '@/lib/duel/types'
 import { REVIVE_HP } from '@/lib/match/loop'
 
 const NO_REWARD_NOTE = 'No reward this time — try again, or play on.'
 
+// The headline's 31.5 pt stops growing where "Maestro" still fits a small phone.
+const HEADLINE_MAX_SCALE = 2
+
 /**
- * What the victory screen is waiting on: nothing, leaving (no ad due), or an
- * ad that is loading or showing.
+ * What the victory screen is waiting on: nothing, leaving (no ad due), the
+ * post-match ad, or the Second Wind's ad. An ad may be loading or showing.
  */
-export type VictoryPending = 'none' | 'leaving' | 'ad'
+export type VictoryPending = 'none' | 'leaving' | 'ad' | 'second-wind'
+
+/** Why the buttons are off, for the waits long enough to need a reason. */
+const PENDING_STATUS: Readonly<Record<VictoryPending, string | null>> = {
+  none: null,
+  leaving: null,
+  ad: 'An ad plays first, then you move on.',
+  'second-wind': 'Preparing Second Wind',
+}
 
 export interface SecondWindOffer {
   readonly onAccept: () => void
@@ -30,7 +43,7 @@ export interface SecondWindOffer {
 export interface MatchVictoryProps extends RoundSummaryProps {
   readonly winner: PlayerIndex
   readonly rounds: number
-  /** Anything but 'none' disables every button; 'ad' also says so. */
+  /** Anything but 'none' disables every button; the ads also say so. */
   readonly pending: VictoryPending
   /** Shown only in solo play, after player 1 falls, if an ad could play then. */
   readonly secondWind: SecondWindOffer | null
@@ -54,35 +67,42 @@ export function MatchVictory({
   const armed = useArmed()
   const disabled = !armed || pending !== 'none'
   // Only a pending ad fades the buttons; the arming delay must not flash.
-  const dimmed = pending === 'ad'
+  const status = PENDING_STATUS[pending]
+  const dimmed = status !== null
   const noReward = secondWind?.noReward ?? false
+  const headline = winLine(names[winner])
 
-  useEffect(() => {
-    if (noReward) AccessibilityInfo.announceForAccessibility(NO_REWARD_NOTE)
-  }, [noReward])
+  useAnnouncement(`Match over. ${headline}. ${roundSpoken({ names, result })}`)
+  useAnnouncement(status)
+  useAnnouncement(noReward ? NO_REWARD_NOTE : null)
 
   return (
     <MatchStage
       actions={
         <>
-          {pending === 'ad' ? (
-            <AppText variant="muted" accessibilityLiveRegion="polite">
-              Loading ad…
+          {status ? (
+            <AppText
+              variant="muted"
+              accessibilityLiveRegion="polite"
+              className="text-center"
+            >
+              {status}
             </AppText>
           ) : null}
           {secondWind ? (
             <Button
               label="Second Wind"
+              variant="outline"
               accessibilityHint={`Plays an ad, then you come back with ${REVIVE_HP} HP`}
               disabled={disabled}
               dimmed={dimmed}
               onPress={secondWind.onAccept}
             />
           ) : null}
-          <View className="flex-row gap-3">
+          <View className="max-w-full flex-row flex-wrap justify-center gap-3">
             <Button
               label="Rematch"
-              className="min-w-32 px-6 py-4"
+              className="min-w-32 max-w-full grow px-6 py-4"
               disabled={disabled}
               dimmed={dimmed}
               onPress={onRematch}
@@ -90,7 +110,7 @@ export function MatchVictory({
             <Button
               label="Exit"
               variant="outline"
-              className="min-w-32 px-6 py-4"
+              className="min-w-32 max-w-full grow px-6 py-4"
               disabled={disabled}
               dimmed={dimmed}
               onPress={onExit}
@@ -102,18 +122,29 @@ export function MatchVictory({
       <View className="w-full max-w-sm items-center gap-6">
         <View className="items-center gap-2">
           <AppText variant="label">Match over</AppText>
-          <Text className="text-center text-4xl font-bold tracking-tight text-accent dark:text-accent-dark">
-            {`${names[winner]} wins`}
+          <Text
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+            maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+            className={`text-center text-4xl font-bold tracking-tight ${
+              winner === 0
+                ? 'text-accent dark:text-accent-dark'
+                : 'text-foreground dark:text-foreground-dark'
+            }`}
+          >
+            {headline}
           </Text>
-          <AppText variant="muted">
+          <AppText variant="muted" className="text-center">
             {`${rounds} ${rounds === 1 ? 'round' : 'rounds'} played`}
           </AppText>
         </View>
 
-        <View className="items-center gap-2">
-          <AppText variant="label">{`Final round · Target ${result.target}`}</AppText>
+        <View className="w-full items-center gap-4">
+          <AppText variant="label" className="text-center">
+            {`Final round · Target ${result.target} BPM`}
+          </AppText>
           <RoundAnswers names={names} result={result} />
-          <DamageLine result={result} />
+          <DamageLine names={names} result={result} />
         </View>
 
         {secondWind ? (
@@ -123,7 +154,11 @@ export function MatchVictory({
               {`Watch an ad to come back with ${REVIVE_HP} HP.`}
             </AppText>
             {noReward ? (
-              <AppText variant="muted" className="text-center">
+              <AppText
+                variant="muted"
+                accessibilityLiveRegion="polite"
+                className="text-center"
+              >
                 {NO_REWARD_NOTE}
               </AppText>
             ) : null}

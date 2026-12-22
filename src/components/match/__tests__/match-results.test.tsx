@@ -13,6 +13,12 @@ import { MatchVictory } from '@/components/match/match-victory'
 import { ARMING_DELAY_MS } from '@/hooks/useArmed'
 import type { RoundResult } from '@/lib/duel/types'
 import { REVIVE_HP } from '@/lib/match/loop'
+import { setFontScale } from '@/test-support/font-scale'
+import { setUpNativeStyles, styleOf } from '@/test-support/native-styles'
+import colors from '@/theme/colors.json'
+
+// The default text size, not the 2 of RN's Jest preset.
+beforeEach(() => setFontScale(1))
 
 const NAMES = ['P1', 'P2'] as const
 
@@ -42,6 +48,12 @@ const TIE: RoundResult = {
   defeated: false,
 }
 
+const spyOnAnnounce = (): jest.SpyInstance<void, [string, object]> =>
+  jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+    .mockClear() // RN's own mock keeps its calls through restoreAllMocks
+    .mockImplementation(() => undefined)
+
 const arm = (): Promise<void> =>
   act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
 
@@ -65,14 +77,19 @@ afterEach(() => {
 })
 
 describe('MatchReveal', () => {
-  it('shows the target, both answers and how far off each was', async () => {
+  it('shows the target, both answers and how far off each was, signed', async () => {
     await render(
       <MatchReveal names={NAMES} result={P1_WINS} onNext={jest.fn()} />,
     )
 
-    expect(screen.getByText('Target 120')).toBeOnTheScreen()
-    expect(screen.getByText('P1 118 · off 2')).toBeOnTheScreen()
-    expect(screen.getByText('P2 150 · off 30')).toBeOnTheScreen()
+    expect(screen.getByText('Target 120 BPM')).toBeOnTheScreen()
+    const p1 = screen.getByLabelText('P1, 118 BPM, 2 too slow, closest')
+    expect(within(p1).getByText('118 BPM')).toBeOnTheScreen()
+    expect(within(p1).getByText('−2')).toBeOnTheScreen()
+    expect(within(p1).getByText('Closest')).toBeOnTheScreen()
+    const p2 = screen.getByLabelText('P2, 150 BPM, 30 too fast')
+    expect(within(p2).getByText('+30')).toBeOnTheScreen()
+    expect(within(p2).queryByText('Closest')).toBeNull()
   })
 
   it('names the winner and the damage with the multiplier that applied', async () => {
@@ -80,7 +97,12 @@ describe('MatchReveal', () => {
       <MatchReveal names={NAMES} result={P1_WINS} onNext={jest.fn()} />,
     )
 
-    expect(screen.getByText('P1 wins the round')).toBeOnTheScreen()
+    expect(
+      screen.getByRole('header', { name: 'P1 wins the round' }),
+    ).toBeOnTheScreen()
+    expect(screen.getByLabelText('P2 loses 56 HP')).toHaveTextContent(
+      'P2 −56 HP',
+    )
     expect(screen.getByText('28 gap × 2 = 56 damage')).toBeOnTheScreen()
   })
 
@@ -102,11 +124,56 @@ describe('MatchReveal', () => {
     ).toBeOnTheScreen()
   })
 
+  it('calls an exact answer zero off, with no sign', async () => {
+    const exact = { ...P1_WINS, p1Answer: 120, p1Distance: 0 }
+    await render(
+      <MatchReveal names={NAMES} result={exact} onNext={jest.fn()} />,
+    )
+    const p1 = screen.getByLabelText('P1, 120 BPM, exact, closest')
+    expect(within(p1).getByText('0')).toBeOnTheScreen()
+  })
+
+  it('speaks of the solo player as "you"', async () => {
+    const names = ['You', 'Pro AI'] as const
+    await render(
+      <MatchReveal names={names} result={P1_WINS} onNext={jest.fn()} />,
+    )
+    expect(screen.getByText('You win the round')).toBeOnTheScreen()
+
+    const lost: RoundResult = { ...P1_WINS, winner: 1 }
+    await screen.rerender(
+      <MatchReveal names={names} result={lost} onNext={jest.fn()} />,
+    )
+    expect(screen.getByText('Pro AI wins the round')).toBeOnTheScreen()
+    expect(screen.getByLabelText('You lose 56 HP')).toBeOnTheScreen()
+  })
+
+  it('announces the round, answers included', async () => {
+    const announce = spyOnAnnounce()
+    await render(
+      <MatchReveal names={NAMES} result={P1_WINS} onNext={jest.fn()} />,
+    )
+    expect(announce).toHaveBeenCalledTimes(1)
+    expect(announce.mock.calls[0][0]).toBe(
+      'P1 wins the round. Target 120 BPM. P1, 118 BPM, 2 too slow, closest. P2, 150 BPM, 30 too fast. P2 loses 56 HP.',
+    )
+  })
+
+  it('announces a tie without damage', async () => {
+    const announce = spyOnAnnounce()
+    await render(<MatchReveal names={NAMES} result={TIE} onNext={jest.fn()} />)
+    expect(announce.mock.calls[0][0]).toBe(
+      'Tie — no damage. Target 90 BPM. P1, 80 BPM, 10 too slow. P2, 100 BPM, 10 too fast.',
+    )
+  })
+
   it('calls a tie with no damage', async () => {
     await render(<MatchReveal names={NAMES} result={TIE} onNext={jest.fn()} />)
 
     expect(screen.getByText('Tie — no damage')).toBeOnTheScreen()
     expect(screen.queryByText(/gap/)).toBeNull()
+    expect(screen.queryByText('Closest')).toBeNull()
+    expect(screen.queryByText(/−\d+ HP/)).toBeNull()
     expect(screen.queryByText(/wins/)).toBeNull()
   })
 
@@ -172,11 +239,14 @@ describe('MatchVictory', () => {
     await renderVictory()
 
     expect(screen.getByText('Match over')).toBeOnTheScreen()
-    expect(screen.getByText('P1 wins')).toBeOnTheScreen()
+    expect(screen.getByRole('header', { name: 'P1 wins' })).toBeOnTheScreen()
     expect(screen.getByText('3 rounds played')).toBeOnTheScreen()
-    expect(screen.getByText('Final round · Target 120')).toBeOnTheScreen()
-    expect(screen.getByText('P1 118 · off 2')).toBeOnTheScreen()
-    expect(screen.getByText('P2 150 · off 30')).toBeOnTheScreen()
+    expect(screen.getByText('Final round · Target 120 BPM')).toBeOnTheScreen()
+    expect(
+      screen.getByLabelText('P1, 118 BPM, 2 too slow, closest'),
+    ).toBeOnTheScreen()
+    expect(screen.getByLabelText('P2, 150 BPM, 30 too fast')).toBeOnTheScreen()
+    expect(screen.getByLabelText('P2 loses 56 HP')).toBeOnTheScreen()
     expect(screen.getByText('28 gap × 2 = 56 damage')).toBeOnTheScreen()
   })
 
@@ -205,31 +275,48 @@ describe('MatchVictory', () => {
     expect(onExit).toHaveBeenCalledTimes(1)
   })
 
-  it('disables its buttons and says so while an ad is loading', async () => {
-    await renderVictory({
-      pending: 'ad',
-      secondWind: { onAccept: jest.fn(), noReward: false },
-    })
-    await arm()
+  it.each([
+    ['second-wind', 'Preparing Second Wind'],
+    ['ad', 'An ad plays first, then you move on.'],
+  ] as const)(
+    'while %s is pending: buttons off, and says why',
+    async (pending, status) => {
+      const announce = spyOnAnnounce()
+      await renderVictory({
+        pending,
+        secondWind: { onAccept: jest.fn(), noReward: false },
+      })
+      await arm()
 
-    for (const name of ['Rematch', 'Exit', 'Second Wind']) {
-      expect(button(name)).toBeDisabled()
-    }
-    expect(screen.getByText('Loading ad…')).toBeOnTheScreen()
-  })
+      for (const name of ['Rematch', 'Exit', 'Second Wind']) {
+        expect(button(name)).toBeDisabled()
+      }
+      const actions = within(screen.getByTestId('match-actions'))
+      expect(actions.getByText(status)).toBeOnTheScreen()
+      expect(announce).toHaveBeenCalledWith(status, expect.anything())
+    },
+  )
 
-  it('disables its buttons, with no ad status, while leaving without an ad', async () => {
-    await renderVictory({ pending: 'leaving' })
-    await arm()
+  it.each(['none', 'leaving'] as const)(
+    'mentions no ad while pending is %s',
+    async (pending) => {
+      await renderVictory({ pending })
+      await arm()
+      for (const name of ['Rematch', 'Exit']) {
+        if (pending === 'none') expect(button(name)).toBeEnabled()
+        else expect(button(name)).toBeDisabled()
+      }
+      expect(screen.queryByText(/ad plays|Preparing/)).toBeNull()
+    },
+  )
 
-    expect(button('Rematch')).toBeDisabled()
-    expect(button('Exit')).toBeDisabled()
-    expect(screen.queryByText('Loading ad…')).toBeNull()
-  })
-
-  it('shows no ad status when nothing is pending', async () => {
-    await renderVictory()
-    expect(screen.queryByText('Loading ad…')).toBeNull()
+  it('congratulates the solo player in the second person, and announces it', async () => {
+    const announce = spyOnAnnounce()
+    await renderVictory({ names: ['You', 'Pro AI'] })
+    expect(screen.getByText('You win')).toBeOnTheScreen()
+    expect(announce.mock.calls[0][0]).toMatch(
+      /^Match over\. You win\. Target 120 BPM\./,
+    )
   })
 
   it('keeps every button in the bottom action area, off the body', async () => {
@@ -266,15 +353,13 @@ describe('MatchVictory', () => {
   })
 
   it('says so, and announces it, when the ad ended without a reward', async () => {
-    const announce = jest
-      .spyOn(AccessibilityInfo, 'announceForAccessibility')
-      .mockImplementation(() => undefined)
+    const announce = spyOnAnnounce()
     await renderVictory({
       winner: 1,
       result: defeat,
       secondWind: { onAccept: jest.fn(), noReward: false },
     })
-    expect(announce).not.toHaveBeenCalled()
+    announce.mockClear()
 
     await screen.rerender(
       <MatchVictory
@@ -291,6 +376,132 @@ describe('MatchVictory', () => {
     const note = 'No reward this time — try again, or play on.'
     expect(screen.getByText(note)).toBeOnTheScreen()
     expect(announce).toHaveBeenCalledTimes(1)
-    expect(announce).toHaveBeenCalledWith(note)
+    expect(announce).toHaveBeenCalledWith(note, expect.anything())
+  })
+})
+
+describe('result colours', () => {
+  setUpNativeStyles(
+    'components/match/match-reveal.tsx',
+    'components/match/match-victory.tsx',
+    'components/match/round-summary.tsx',
+    'components/ui/button.tsx',
+    'components/ui/text.tsx',
+  )
+
+  const colourOf = (text: string | RegExp): unknown =>
+    styleOf(screen.getByText(text)).color
+  const fillOf = (name: string): unknown =>
+    styleOf(button(name)).backgroundColor
+
+  function renderResult(
+    winner: 0 | 1,
+    names: readonly [string, string] = NAMES,
+  ): Promise<unknown> {
+    return render(
+      <MatchVictory
+        names={names}
+        winner={winner}
+        rounds={3}
+        result={{ ...P1_WINS, winner, defeated: true }}
+        pending="none"
+        secondWind={{ onAccept: jest.fn(), noReward: false }}
+        onRematch={jest.fn()}
+        onExit={jest.fn()}
+      />,
+    )
+  }
+
+  it('gives the headline emerald only when player 1 wins', async () => {
+    await renderResult(0)
+    expect(colourOf('P1 wins')).toBe(colors.accent.DEFAULT)
+  })
+
+  it.each([
+    ['the AI', ['You', 'Pro AI'], 'Pro AI wins'],
+    ['P2', NAMES, 'P2 wins'],
+  ] as const)(
+    'keeps the headline neutral, not red, when %s wins',
+    async (_who, names, headline) => {
+      await renderResult(1, names)
+      expect(colourOf(headline)).toBe(colors.foreground.DEFAULT)
+    },
+  )
+
+  it('rings the closest answer in emerald, whoever gave it', async () => {
+    await renderResult(1)
+    const ring = (label: RegExp): unknown =>
+      styleOf(screen.getByLabelText(label)).borderColor
+    expect(ring(/^P2, /)).toBe(colors.accent.DEFAULT)
+    expect(ring(/^P1, /)).toBe(colors.border.DEFAULT)
+    expect(colourOf('P1 −56 HP')).toBe(colors.danger.DEFAULT)
+  })
+
+  it('gives solid emerald to Rematch alone', async () => {
+    await renderResult(1)
+    expect(fillOf('Rematch')).toBe(colors.accent.DEFAULT)
+    expect(fillOf('Second Wind')).toBe(colors.background.DEFAULT)
+    expect(fillOf('Exit')).toBe(colors.background.DEFAULT)
+  })
+})
+
+describe('results at large text', () => {
+  setUpNativeStyles(
+    'components/match/match-victory.tsx',
+    'components/match/round-summary.tsx',
+    'components/ui/button.tsx',
+  )
+
+  it('caps the two biggest lines where "Maestro" still fits a small phone', async () => {
+    await render(
+      <MatchVictory
+        names={NAMES}
+        winner={0}
+        rounds={3}
+        result={P1_WINS}
+        pending="none"
+        secondWind={null}
+        onRematch={jest.fn()}
+        onExit={jest.fn()}
+      />,
+    )
+
+    expect(screen.getByText('P1 wins').props.maxFontSizeMultiplier).toBe(2)
+    expect(screen.getByLabelText(/P2.*56/).props.maxFontSizeMultiplier).toBe(3)
+  })
+
+  it('wraps Rematch and Exit onto two lines when they outgrow one', async () => {
+    await render(
+      <MatchVictory
+        names={NAMES}
+        winner={0}
+        rounds={3}
+        result={P1_WINS}
+        pending="none"
+        secondWind={null}
+        onRematch={jest.fn()}
+        onExit={jest.fn()}
+      />,
+    )
+
+    const row = button('Rematch').parent
+    if (!row) throw new Error('Rematch has no row')
+    expect(styleOf(row).flexWrap).toBe('wrap')
+    for (const name of ['Rematch', 'Exit']) {
+      expect(styleOf(button(name))).toMatchObject({
+        flexGrow: 1,
+        maxWidth: '100%',
+      })
+    }
+  })
+
+  it('lets a long name take its own line above its answer', async () => {
+    await render(
+      <MatchReveal names={NAMES} result={P1_WINS} onNext={jest.fn()} />,
+    )
+
+    const answer = screen.getByLabelText('P1, 118 BPM, 2 too slow, closest')
+    expect(styleOf(answer).flexWrap).toBe('wrap')
+    expect(within(answer).getByText('P1').props.numberOfLines).toBeUndefined()
   })
 })

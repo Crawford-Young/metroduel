@@ -22,6 +22,16 @@ async function renderScreen(ui: React.ReactElement): Promise<void> {
   )
 }
 
+// Flat for the reason AppText's is; checked with no classes compiled, too.
+it('Screen gives its element one flat style', async () => {
+  await renderScreen(<Screen testID="screen" style={{ opacity: 0.5 }} />)
+
+  expect(screen.getByTestId('screen').props.style).toEqual({
+    ...PADDING,
+    opacity: 0.5,
+  })
+})
+
 describe('Screen', () => {
   setUpNativeStyles('components/ui/screen.tsx')
 

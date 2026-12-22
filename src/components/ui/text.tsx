@@ -25,6 +25,16 @@ const VARIANTS: Readonly<Record<TextVariant, string>> = {
     'text-7xl font-bold tracking-tight text-foreground dark:text-foreground-dark',
 }
 
+/**
+ * How far the big styles grow with the OS text size: far enough to read, and
+ * no further than a phone 320 pt wide can hold their longest word or number.
+ */
+const MAX_FONT_SCALES: Partial<Readonly<Record<TextVariant, number>>> = {
+  title: 2.5,
+  number: 2.5,
+  display: 2,
+}
+
 /** Digits of equal width, so a changing number doesn't jitter. */
 const NUMERIC_VARIANTS: ReadonlySet<TextVariant> = new Set([
   'stat',
@@ -52,8 +62,14 @@ export function AppText({
 }: AppTextProps): React.JSX.Element {
   return (
     <Text
+      maxFontSizeMultiplier={MAX_FONT_SCALES[variant]}
       className={`${VARIANTS[variant]} ${className}`}
-      style={[NUMERIC_VARIANTS.has(variant) && TABULAR_NUMS, style]}
+      // Flat, not an array: on web NativeWind pushes each className into a style
+      // array, which React Compiler reuses, so old classes would pile up.
+      style={StyleSheet.flatten([
+        NUMERIC_VARIANTS.has(variant) && TABULAR_NUMS,
+        style,
+      ])}
       {...rest}
     />
   )

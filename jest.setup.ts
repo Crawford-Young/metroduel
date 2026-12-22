@@ -11,3 +11,9 @@ jest.mock('react-native-nitro-modules', () => ({
     },
   },
 }))
+
+// react-native-worklets (under Reanimated) reaches for its native module at
+// import time; this is the mock it ships for Jest.
+jest.mock('react-native-worklets', () =>
+  jest.requireActual('react-native-worklets/src/mock'),
+)
