@@ -1,5 +1,6 @@
 # nativewind compiles JSX to react-native-css-interop/jsx-runtime; pnpm keeps that transitive
 # dependency out of the root, so Metro cannot resolve it from app code without this.
+# src/hooks/useAppColorScheme.ts also imports from it directly.
 publicHoistPattern:
   - react-native-css-interop
 

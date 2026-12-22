@@ -124,7 +124,7 @@ async function renderScreen(overrides: Overrides = {}): Promise<Rendered> {
 async function startHotSeat(overrides: Overrides = {}): Promise<Rendered> {
   const rendered = await renderScreen(overrides)
   await press(/Hot-seat/, 'radio')
-  await press('Start Match')
+  await press('Start match')
   return rendered
 }
 
@@ -294,7 +294,7 @@ describe('MatchScreen — hot-seat', () => {
 describe('MatchScreen — solo', () => {
   it('skips the handoff and lets the AI think, then answer', async () => {
     await renderScreen()
-    await press('Start Match')
+    await press('Start match')
 
     expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull()
     expect(health('You')).toHaveAccessibilityValue({ now: STARTING_HP })
@@ -315,7 +315,7 @@ describe('MatchScreen — solo', () => {
     const playback = fakePlayback()
     await renderScreen({ useTempoPlaybackImpl: () => playback })
     await press(/Guess the BPM/, 'radio')
-    await press('Start Match')
+    await press('Start match')
 
     await press('Listen')
     expect(playback.play).toHaveBeenCalledWith(40, 8)
@@ -336,7 +336,7 @@ describe('MatchScreen — solo', () => {
         tiers: { ...stats.tiers, rookie: { wins: 1, losses: 0 } },
       },
     })
-    await press('Start Match')
+    await press('Start match')
 
     expect(health('Regular AI')).toBeOnTheScreen()
   })
@@ -344,7 +344,7 @@ describe('MatchScreen — solo', () => {
   it('offers no Second Wind when ads are off, and records the loss', async () => {
     const ads = fakeAds({ canShow: false })
     const { onRecord } = await renderScreen({ ads })
-    await press('Start Match')
+    await press('Start match')
     await soloRound(OFF_160)
 
     expect(screen.getByText('Rookie AI wins')).toBeOnTheScreen()
@@ -365,7 +365,7 @@ describe('MatchScreen — solo', () => {
   it('revives the player after a rewarded ad, and records only the final end', async () => {
     const ads = fakeAds({ canShow: true, reward: true })
     const { onRecord } = await renderScreen({ ads })
-    await press('Start Match')
+    await press('Start match')
     await soloRound(OFF_160)
 
     expect(screen.getByText('Rookie AI wins')).toBeOnTheScreen()
@@ -398,7 +398,7 @@ describe('MatchScreen — solo', () => {
         new Promise<boolean>((resolve) => (finishAd = resolve)),
     }
     const { onExit } = await renderScreen({ ads })
-    await press('Start Match')
+    await press('Start match')
     await soloRound(OFF_160)
     await pressArmed('Second Wind')
 
@@ -417,7 +417,7 @@ describe('MatchScreen — solo', () => {
   it('changes nothing when the ad ends without a reward', async () => {
     const ads = fakeAds({ canShow: true, reward: false })
     const { onRecord, onExit } = await renderScreen({ ads })
-    await press('Start Match')
+    await press('Start match')
     await soloRound(OFF_160)
     await pressArmed('Second Wind')
 

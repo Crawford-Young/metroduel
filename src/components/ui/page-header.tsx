@@ -22,7 +22,7 @@ export function PageHeader({
         className="px-4 py-2"
         onPress={onBack}
       />
-      <AppText variant="title" accessibilityRole="header">
+      <AppText variant="title" accessibilityRole="header" className="shrink">
         {title}
       </AppText>
     </View>

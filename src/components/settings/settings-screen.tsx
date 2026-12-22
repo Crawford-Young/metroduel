@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react'
-import {
-  ScrollView,
-  Switch,
-  useColorScheme,
-  View,
-  type SwitchProps,
-} from 'react-native'
+import { ScrollView, Switch, View } from 'react-native'
 
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { AppText } from '@/components/ui/text'
+import { useAppColorScheme } from '@/hooks/useAppColorScheme'
 import type { MetaSettings } from '@/hooks/useMetaStore'
 import type { ConsentSnapshot } from '@/lib/ads/sdk'
 import colors from '@/theme/colors.json'
@@ -31,9 +26,10 @@ export interface SettingsScreenProps {
 }
 
 const SECTION = 'w-full gap-3'
-// iOS draws a white thumb in both states. react-native-web paints the on-state
-// thumb teal unless given this web-only prop, absent from RN's Switch types.
-const WEB_THUMB = { activeThumbColor: '#ffffff' } as Partial<SwitchProps>
+// iOS draws a white thumb in both states and themes. react-native-web paints the
+// on-state thumb teal unless given this web-only prop. Spread, never written as
+// an attribute: RN's Switch types don't know it.
+const WEB_THUMB = { activeThumbColor: colors.foreground.dark }
 const CARD =
   'rounded-2xl border border-border px-4 py-3 dark:border-border-dark'
 
@@ -123,7 +119,7 @@ export function SettingsScreen({
                   onPress={() => setConfirming(false)}
                 />
                 <Button
-                  label="Yes, reset"
+                  label="Reset stats"
                   variant="danger"
                   className="flex-1 px-4 py-3"
                   onPress={() => {
@@ -171,7 +167,7 @@ function ToggleRow({
   readonly onChange: (value: boolean) => void
 }): React.JSX.Element {
   // Switch takes colour values, not classes.
-  const light = useColorScheme() === 'light'
+  const light = useAppColorScheme() === 'light'
   const track = light ? colors.border.DEFAULT : colors.border.dark
   const on = light ? colors.accent.DEFAULT : colors.accent.dark
   return (

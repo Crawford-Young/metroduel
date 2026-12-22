@@ -51,7 +51,7 @@ export function MatchSetup({
   return (
     <View className="w-full max-w-sm items-center gap-7">
       <View className="items-center gap-1">
-        <AppText variant="title">New Match</AppText>
+        <AppText variant="title">New match</AppText>
         <AppText variant="label">First to 0 HP</AppText>
       </View>
 
@@ -118,7 +118,7 @@ export function MatchSetup({
       ) : null}
 
       <Button
-        label="Start Match"
+        label="Start match"
         onPress={() => onStart({ mode, opponent: solo ? tier : 'hotseat' })}
       />
     </View>

@@ -1,7 +1,8 @@
-import { ActivityIndicator, useColorScheme, View } from 'react-native'
+import { ActivityIndicator, View } from 'react-native'
 
 import { AppText } from '@/components/ui/text'
 import { useAiTurn } from '@/hooks/useAiTurn'
+import { useAppColorScheme } from '@/hooks/useAppColorScheme'
 import type { AiTier } from '@/lib/duel/ai'
 import { AI_TIER_LABELS } from '@/lib/duel/opponent'
 import type { DuelMode } from '@/lib/duel/types'
@@ -26,7 +27,7 @@ export function AiTurn({
   useAiTurn({ tier, mode, target, onSubmit, rng })
   // ActivityIndicator takes a colour prop, not a class (web ignores the class).
   const spinner =
-    useColorScheme() === 'light' ? colors.accent.DEFAULT : colors.accent.dark
+    useAppColorScheme() === 'light' ? colors.accent.DEFAULT : colors.accent.dark
 
   return (
     <View className="w-full max-w-sm items-center gap-6">

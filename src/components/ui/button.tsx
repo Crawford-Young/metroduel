@@ -1,5 +1,7 @@
 import { Pressable, Text, type PressableProps } from 'react-native'
 
+import { minTarget } from './min-target'
+
 export type ButtonVariant = 'primary' | 'outline' | 'danger'
 
 const CONTAINER: Readonly<Record<ButtonVariant, string>> = {
@@ -28,7 +30,11 @@ export interface ButtonProps extends Omit<PressableProps, 'children'> {
   readonly dimmed?: boolean
 }
 
-/** Rounded-full action button with a mono uppercase label, as in the web duel. */
+/**
+ * Rounded-full action button with a mono label, shown as written: use sentence
+ * case, verb first ("Start match"). At least 44 pt tall unless `className` sets a `min-h-*`; it grows with
+ * Dynamic Type, so give it padding rather than a fixed height.
+ */
 export function Button({
   label,
   variant = 'primary',
@@ -42,13 +48,13 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
-      className={`items-center justify-center rounded-full active:opacity-80 ${CONTAINER[variant]} ${
+      className={`${minTarget(className)} items-center justify-center rounded-full active:opacity-80 ${CONTAINER[variant]} ${
         disabled && dimmed ? 'opacity-40' : ''
       } ${className}`}
       {...rest}
     >
       <Text
-        className={`font-mono text-xs font-semibold uppercase tracking-[1.5px] ${LABEL[variant]}`}
+        className={`text-center font-mono text-base font-semibold ${LABEL[variant]}`}
       >
         {label}
       </Text>

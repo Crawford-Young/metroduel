@@ -31,7 +31,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - The stack has no header: sub-pages draw `PageHeader` (Back + title), and Back is `router.dismissTo('/')` so a deep link still lands on the menu.
 - `settings.sound` reaches playback at the route: `match.tsx` passes `useMatchPlayback` (`withSoundGate` over `useTempoPlayback`), so the match components stay unaware of settings. `settings.haptics` is stored and toggled, but nothing reads it yet (expo-haptics is not installed).
 - `AppAds` exposes no consent getter, so the settings screen calls `ads.start()` on mount for the snapshot that decides the Privacy options row (it shares the launch call while that is in flight).
-- Maestro flows (`.maestro/`) take the bundle identifier as `APP_ID` and run with ads off. Button labels render uppercase, so flows match them with `(?i)` patterns or `testID`s.
+- Maestro flows (`.maestro/`) take the bundle identifier as `APP_ID` and run with ads off. Button labels render as written (sentence case, verb first), so flows match them exactly; only the `label` text variant is uppercase and needs a `(?i)` pattern.
 
 ## Native-module note
 
@@ -44,6 +44,11 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - Jest coverage is enforced at 100% (branches/functions/lines/statements) scoped to `src/lib/**` and `src/hooks/**`.
 - Conventional Commits (commitlint + husky). Co-Authored-By trailer on every commit.
 - Theme: dark-first, light supported. Semantic colour tokens live in `src/theme/colors.json` (a light `DEFAULT` and a `dark` shade each), fed into `tailwind.config.js`; pair them as `bg-x dark:bg-x-dark`. The primitives in `src/components/ui/` (`AppText`, `Button`, `Choice`, `Screen`) hold the pairings, so screens rarely spell colours out.
+- Contrast is a test: `src/theme/__tests__/colors.test.ts` holds every pair the primitives draw to 4.5:1 for text and 3:1 for borders in both themes. A new pairing gets a row there. `border` is an outline colour, not a fill: accent on it is under 2:1.
+- Colour scheme: read it only through `useAppColorScheme` (never NativeWind's or React Native's `useColorScheme`). It makes no preference mean dark on native; browsers report that as light.
+- Sizes: NativeWind's rem is 14 on native and 16 on web, so web pictures overstate rem sizes. Touch targets use `min-h-[44px]`; `Button` and `Choice` already do.
+- Fixed-width digits: pass `TABULAR_NUMS` (`src/components/ui/text.tsx`) as a `style`; the `tabular-nums` class does nothing on native.
+- `src/test-support/`: `native-styles.js` compiles classes with the app's Tailwind config so a test can assert the native style (`min-h-[44px]` really is 44); `appearance.ts` is a fake OS colour scheme.
 - Screens never import native-backed hooks (`useTempoPlayback`) or app singletons (`appAds`, the meta store) themselves: the route file in `src/app/` passes them in as props (`useTempoPlaybackImpl`, `ads`, `onRecord`), so screen tests load no native module. Screen components and their tests live in `src/components/`, never in `src/app/` (every file there is a route).
 
 ## Setup and CI

@@ -272,7 +272,8 @@ describe('SettingsScreen — reset stats', () => {
     await renderSettings(<BoundSettings store={store} />)
 
     await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Yes, reset' }))
+    expect(screen.getByText('Reset all stats?')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
 
     expect(store.getState().stats).toEqual(emptyStats())
     expect(store.getState().settings.sound).toBe(false)

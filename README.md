@@ -83,13 +83,14 @@ src/
     stats/        the stats screen
     settings/     the settings screen
     ui/           primitives: AppText, Button, Choice, Screen, PageHeader
-  hooks/          match loop, AI turn, tap tempo, playback (native click, sound gate), meta store
+  hooks/          match loop, AI turn, tap tempo, playback (native click, sound gate), meta store, colour scheme (dark unless the OS says light)
   lib/
     duel/         the ported Duel engine: types, scoring, AI tiers, guess picker
     match/        MetroDuel's layer over the engine: damage tallies, Second Wind
     meta/         stats records, tier unlocks, MMKV storage
     ads/          env gate, consent and ad controller, the app-wide appAds
     audio/        click synthesis and the iOS audio session policy
+  test-support/   fakes and helpers shared by tests
   theme/          semantic colour tokens (light and dark), fed into tailwind.config.js
 ```
 
