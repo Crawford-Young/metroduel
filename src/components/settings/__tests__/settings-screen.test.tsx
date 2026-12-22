@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
+import { AccessibilityInfo } from 'react-native'
 import type { StateStorage } from 'zustand/middleware'
 
 import { HumanTurn } from '@/components/match/human-turn'
@@ -296,16 +303,21 @@ describe('SettingsScreen — reset stats', () => {
     const store = createMetaStore(memoryStorage())
     store.getState().recordMatch(win)
     store.getState().updateSettings({ sound: false })
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockClear()
     await renderSettings(<BoundSettings store={store} />)
 
     await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
     expect(screen.getByText('Reset all stats?')).toBeOnTheScreen()
+    expect(announce).not.toHaveBeenCalled()
     await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
 
     expect(store.getState().stats).toEqual(emptyStats())
     expect(store.getState().settings.sound).toBe(false)
     expect(screen.queryByText(/re-locks the AI ladder/)).toBeNull()
     expect(screen.getByText('Stats cleared.')).toBeOnTheScreen()
+    expect(announce).toHaveBeenCalledWith('Stats cleared.', { queue: true })
   })
 })
 
@@ -342,6 +354,18 @@ describe('SettingsScreen — at large text', () => {
     expect(row()).toBe('row')
     await setFontScale(3)
     expect(row()).not.toBe('row')
+  })
+
+  it('scrolls the title with the page, so it never crowds a small screen', async () => {
+    await renderSettings(
+      <BoundSettings store={createMetaStore(memoryStorage())} />,
+    )
+
+    expect(
+      within(screen.getByTestId('settings-scroll')).getByRole('header', {
+        name: 'Settings',
+      }),
+    ).toBeOnTheScreen()
   })
 
   it('sizes the reset buttons by their labels, so the row can wrap', async () => {

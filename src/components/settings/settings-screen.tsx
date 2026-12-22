@@ -4,6 +4,7 @@ import { ScrollView, Switch, View } from 'react-native'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { AppText } from '@/components/ui/text'
+import { useAnnouncement } from '@/hooks/useAnnouncement'
 import { useAppColorScheme } from '@/hooks/useAppColorScheme'
 import { useLargeText } from '@/hooks/useLargeText'
 import type { MetaSettings } from '@/hooks/useMetaStore'
@@ -29,6 +30,7 @@ export interface SettingsScreenProps {
   readonly onBack: () => void
 }
 
+const CLEARED = 'Stats cleared.'
 const SECTION = 'w-full gap-3'
 // iOS draws a white thumb in both states and themes. react-native-web paints the
 // on-state thumb teal unless given this web-only prop. Spread, never written as
@@ -48,6 +50,7 @@ export function SettingsScreen({
   const [privacyRow, setPrivacyRow] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [cleared, setCleared] = useState(false)
+  useAnnouncement(cleared ? CLEARED : null)
 
   useEffect(() => {
     void ads.currentConsent().then((snapshot) => {
@@ -61,9 +64,9 @@ export function SettingsScreen({
   }
 
   return (
-    <View className="flex-1">
+    <ScrollView testID="settings-scroll" className="flex-1">
       <PageHeader title="Settings" onBack={onBack} />
-      <ScrollView contentContainerClassName="w-full max-w-[480px] gap-8 self-center px-6 py-6">
+      <View className="w-full max-w-[480px] gap-8 self-center px-6 py-6">
         <View className={SECTION}>
           <AppText variant="label" accessibilityRole="header">
             Feedback
@@ -147,12 +150,12 @@ export function SettingsScreen({
           )}
           {cleared ? (
             <AppText variant="muted" accessibilityLiveRegion="polite">
-              Stats cleared.
+              {CLEARED}
             </AppText>
           ) : null}
         </View>
-      </ScrollView>
-    </View>
+      </View>
+    </ScrollView>
   )
 }
 

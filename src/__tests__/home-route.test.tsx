@@ -7,6 +7,7 @@ import {
 import { Text } from 'react-native'
 
 import HomeScreen from '@/app/index'
+import { setUpNativeStyles, styleOf } from '@/test-support/native-styles'
 
 // renderRouter switches to fake timers.
 afterEach(() => jest.useRealTimers())
@@ -73,5 +74,27 @@ describe('home route', () => {
     await fireEvent.press(screen.getByRole('link', { name }))
 
     expect(screen.getByText(route)).toBeOnTheScreen()
+  })
+})
+
+describe('home route at large text', () => {
+  setUpNativeStyles('app/index.tsx')
+
+  it('leaves room for "Settings" at the largest size on a small phone', async () => {
+    await renderHome()
+
+    // 14 pt a side: more, and the word is wider than its button at 320 pt.
+    const settings = screen.getByRole('link', { name: 'Settings' })
+    expect(styleOf(settings).paddingLeft).toBe(14)
+    const menu = settings.parent
+    if (!menu) throw new Error('the menu has no box')
+    expect(styleOf(menu).minWidth).toBe(196)
+    expect(styleOf(menu).maxWidth).toBe('100%')
+  })
+
+  it('wraps the tagline inside the screen', async () => {
+    await renderHome()
+
+    expect(styleOf(screen.getByText('Tempo battles')).maxWidth).toBe('100%')
   })
 })
