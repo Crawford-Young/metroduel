@@ -7,8 +7,15 @@ import {
   createMetaStore,
   mergePersisted,
   useMetaStore,
+  type MetaStore,
 } from '@/hooks/useMetaStore'
-import { emptyStats, type MatchRecord } from '@/lib/meta/stats'
+import { AI_TIERS } from '@/lib/duel/ai'
+import {
+  RECENT_MATCHES_LIMIT,
+  emptyStats,
+  isTierUnlocked,
+  type MatchRecord,
+} from '@/lib/meta/stats'
 
 function memoryStorage(): StateStorage & {
   readonly data: Map<string, string>
@@ -145,6 +152,119 @@ describe('mergePersisted', () => {
     expect(
       mergePersisted({ settings: { haptics: false } }, current).stats,
     ).toEqual(current.stats)
+  })
+})
+
+/** A store launched over `raw`, the exact text found in storage. */
+async function rehydrated(raw: string): Promise<MetaStore> {
+  const storage = memoryStorage()
+  storage.setItem(META_STORE_KEY, raw)
+  const store = createMetaStore(storage)
+  await store.persist.rehydrate()
+  return store
+}
+
+const blob = (state: unknown): string =>
+  JSON.stringify({ version: META_SCHEMA_VERSION, state })
+
+/** Plays every opponent and reads every unlock: what a bad blob used to break. */
+function exercise(store: MetaStore): void {
+  for (const opponent of [...AI_TIERS, 'hotseat'] as const) {
+    store.getState().recordMatch({ ...win, opponent })
+  }
+  for (const tier of AI_TIERS) isTierUnlocked(store.getState().stats, tier)
+}
+
+describe('rehydrating a malformed blob', () => {
+  it.each([
+    ['unparseable text', '{"state":'],
+    ['a null document', 'null'],
+    ['a number document', '7'],
+    ['no state', JSON.stringify({ version: META_SCHEMA_VERSION })],
+    ['a null state', blob(null)],
+    ['a string state', blob('stats')],
+    ['an array state', blob([])],
+    ['null stats and settings', blob({ stats: null, settings: null })],
+    ['array stats and settings', blob({ stats: [], settings: [] })],
+    ['null tiers', blob({ stats: { tiers: null } })],
+    ['array tiers', blob({ stats: { tiers: [] } })],
+    ['a null tier entry', blob({ stats: { tiers: { rookie: null } } })],
+    ['a null recent', blob({ stats: { recent: null } })],
+    ['an object recent', blob({ stats: { recent: {} } })],
+    ['junk in recent', blob({ stats: { recent: [null, 3, 'x', [], {}] } })],
+  ])('falls back to defaults and stays usable: %s', async (_, raw) => {
+    const store = await rehydrated(raw)
+    expect(store.getState().stats).toEqual(emptyStats())
+    expect(store.getState().settings).toEqual(DEFAULT_SETTINGS)
+
+    expect(() => exercise(store)).not.toThrow()
+    expect(store.getState().stats.matchesPlayed).toBe(AI_TIERS.length + 1)
+    expect(store.getState().stats.tiers.maestro.wins).toBe(1)
+  })
+
+  it('resets only the bad fields and keeps their siblings', async () => {
+    const store = await rehydrated(
+      blob({
+        settings: { sound: false, haptics: 'no', volume: 3 },
+        stats: {
+          matchesPlayed: 9,
+          hotSeatMatches: -1,
+          soloStreak: 1.5,
+          bestSoloStreak: '4',
+          tiers: {
+            rookie: { wins: 2, losses: 1 },
+            regular: { wins: 3, losses: null },
+            pro: 'won',
+            legend: { wins: 1, losses: 0 },
+          },
+          recent: [win, { ...win, mode: 'hum' }, { ...win, endedAt: 43 }],
+          extra: true,
+        },
+        unknown: 1,
+      }),
+    )
+
+    expect(store.getState().settings).toEqual({ sound: false, haptics: true })
+    expect(store.getState().stats).toStrictEqual({
+      ...emptyStats(),
+      matchesPlayed: 9,
+      tiers: { ...emptyStats().tiers, rookie: { wins: 2, losses: 1 } },
+      recent: [win, { ...win, endedAt: 43 }],
+    })
+    expect(() => exercise(store)).not.toThrow()
+  })
+
+  it('rejects a count too large to be finite', async () => {
+    const store = await rehydrated(
+      `{"version":${META_SCHEMA_VERSION},"state":{"stats":{"matchesPlayed":1e999}}}`,
+    )
+    expect(store.getState().stats.matchesPlayed).toBe(0)
+  })
+
+  it('caps an over-long recent list after dropping bad entries', async () => {
+    const matches = Array.from(
+      { length: RECENT_MATCHES_LIMIT + 3 },
+      (_, endedAt) => ({ ...win, endedAt }),
+    )
+    const store = await rehydrated(
+      blob({ stats: { recent: [null, ...matches] } }),
+    )
+    expect(store.getState().stats.recent).toEqual(
+      matches.slice(0, RECENT_MATCHES_LIMIT),
+    )
+  })
+
+  it('round-trips a valid blob unchanged', async () => {
+    const storage = memoryStorage()
+    const first = createMetaStore(storage)
+    first.getState().updateSettings({ sound: false, haptics: false })
+    exercise(first)
+    first.getState().recordMatch({ ...win, mode: 'tap', winner: 1 })
+    const saved = storage.data.get(META_STORE_KEY) ?? ''
+
+    const second = await rehydrated(saved)
+    expect(second.getState().stats).toStrictEqual(first.getState().stats)
+    expect(second.getState().settings).toStrictEqual(first.getState().settings)
   })
 })
 
