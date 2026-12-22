@@ -3,6 +3,8 @@ import {
   CLICK_AUDIO_SESSION,
   acquireClickSession,
   releaseClickSession,
+  resetClickSessionForTests,
+  whenClickSessionReady,
 } from '@/lib/audio/session'
 
 jest.mock('react-native-audio-api', () => ({
@@ -12,6 +14,9 @@ jest.mock('react-native-audio-api', () => ({
   },
 }))
 
+// The owner's state is module-scope: without this, one leaked claim would fail
+// every later test.
+beforeEach(() => resetClickSessionForTests())
 afterEach(() => {
   jest.mocked(AudioManager.setSystemOptions).mockClear()
   jest.mocked(AudioManager.setAudioSessionActivity).mockClear()
@@ -87,5 +92,126 @@ describe('click session ownership', () => {
     expect(AudioManager.setSystemOptions).toHaveBeenCalledTimes(1)
     releaseClickSession()
     expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+  })
+
+  it('forgets a leaked claim when a test resets it', () => {
+    acquireClickSession()
+    resetClickSessionForTests()
+    acquireClickSession()
+    expect(AudioManager.setSystemOptions).toHaveBeenCalledTimes(2)
+    releaseClickSession()
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+  })
+})
+
+// #49: react-native-audio-api 1.0.2 pauses the shared engine when a
+// deactivation completes, so nothing may start while one is pending.
+describe('whenClickSessionReady', () => {
+  /** Holds the next deactivation open until the test settles it. */
+  function holdDeactivation(): {
+    resolve: () => void
+    reject: (error: Error) => void
+  } {
+    let resolve: () => void = () => undefined
+    let reject: (error: Error) => void = () => undefined
+    jest.mocked(AudioManager.setAudioSessionActivity).mockReturnValueOnce(
+      new Promise<void>((res, rej) => {
+        resolve = res
+        reject = rej
+      }),
+    )
+    return { resolve: () => resolve(), reject: (error) => reject(error) }
+  }
+
+  /** Lets every already-settled promise run its reactions. */
+  const flush = (): Promise<void> =>
+    new Promise((resolve) => setImmediate(resolve))
+
+  it('starts synchronously when no deactivation is pending', () => {
+    const start = jest.fn()
+    acquireClickSession()
+    whenClickSessionReady(start)
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds a fresh claim back until the pending deactivation finishes', async () => {
+    const deactivation = holdDeactivation()
+    const start = jest.fn()
+    acquireClickSession()
+    releaseClickSession()
+    acquireClickSession()
+    whenClickSessionReady(start)
+    await flush()
+    expect(start).not.toHaveBeenCalled()
+
+    deactivation.resolve()
+    await flush()
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts after a deactivation that failed, too', async () => {
+    const deactivation = holdDeactivation()
+    const start = jest.fn()
+    acquireClickSession()
+    releaseClickSession()
+    acquireClickSession()
+    whenClickSessionReady(start)
+
+    deactivation.reject(new Error('session busy'))
+    await flush()
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('is synchronous again once the deactivation has finished', async () => {
+    acquireClickSession()
+    releaseClickSession()
+    await flush()
+    const start = jest.fn()
+    acquireClickSession()
+    whenClickSessionReady(start)
+    expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps one deactivation in flight when a claim comes and goes meanwhile', async () => {
+    const deactivation = holdDeactivation()
+    const start = jest.fn()
+    acquireClickSession()
+    releaseClickSession()
+    acquireClickSession()
+    releaseClickSession()
+    // The brief claim never started audio, so the pending call covers it. A
+    // second one could outlive the first and pause the next claim.
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+
+    acquireClickSession()
+    whenClickSessionReady(start)
+    deactivation.resolve()
+    await flush()
+    expect(start).toHaveBeenCalledTimes(1)
+
+    // The surviving claim is still counted: its release deactivates again.
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+    releaseClickSession()
+    expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not let a deactivation from before a reset end a newer wait', async () => {
+    const old = holdDeactivation()
+    acquireClickSession()
+    releaseClickSession()
+    resetClickSessionForTests()
+    const newer = holdDeactivation()
+    acquireClickSession()
+    releaseClickSession()
+    const start = jest.fn()
+
+    old.resolve()
+    await flush()
+    whenClickSessionReady(start)
+    expect(start).not.toHaveBeenCalled()
+
+    newer.resolve()
+    await flush()
+    expect(start).toHaveBeenCalledTimes(1)
   })
 })

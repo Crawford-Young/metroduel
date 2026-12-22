@@ -28,18 +28,51 @@ export const CLICK_AUDIO_SESSION: IOSSystemOptions = {
  */
 let holders = 0
 
+/*
+ * The deactivation still running natively, if any. react-native-audio-api
+ * 1.0.2 runs it on a concurrent queue and pauses the shared engine when it
+ * completes, so audio started meanwhile would go mute. Its promise settles
+ * after that pause. Activating again would not help: it runs on the same
+ * concurrent queue, in no fixed order, and does not restart a paused engine.
+ */
+let deactivation: Promise<void> | null = null
+
 /** Claim the click session. Call before opening an audio context. */
 export function acquireClickSession(): void {
   if (holders === 0) AudioManager.setSystemOptions({ ios: CLICK_AUDIO_SESSION })
   holders += 1
 }
 
+/**
+ * Run `start` as soon as audio may start: now, or once a pending deactivation
+ * has finished. Hold a claim first, so no new deactivation can begin while
+ * `start` waits, and start audio only through here.
+ */
+export function whenClickSessionReady(start: () => void): void {
+  if (deactivation) void deactivation.then(start)
+  else start()
+}
+
 /** Drop a claim; the last one out deactivates the session. */
 export function releaseClickSession(): void {
   if (holders === 0) return
   holders -= 1
-  if (holders > 0) return
+  // Nothing starts while a deactivation is pending, so that one also covers a
+  // claim that came and went meanwhile.
+  if (holders > 0 || deactivation) return
   // A failed deactivation only leaves other apps paused; nothing here can
   // do better, so swallow it.
-  AudioManager.setAudioSessionActivity(false).catch(() => undefined)
+  const pending = AudioManager.setAudioSessionActivity(false)
+    .catch(() => undefined)
+    .then(() => {
+      // Only a test's reset can have replaced it by now.
+      if (deactivation === pending) deactivation = null
+    })
+  deactivation = pending
+}
+
+/** Test-only: forget every claim, so one test's leak can't fail the next. */
+export function resetClickSessionForTests(): void {
+  holders = 0
+  deactivation = null
 }
