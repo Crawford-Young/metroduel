@@ -12,6 +12,7 @@ import {
   type MatchRecord,
   type MetaStats,
 } from '@/lib/meta/stats'
+import { isObject, parseStats } from '@/lib/meta/validate'
 
 /** Bump when the persisted shape changes, and add a migrate step for the old version. */
 export const META_SCHEMA_VERSION = 1
@@ -49,25 +50,31 @@ export type MetaStore = UseBoundStore<
   Mutate<StoreApi<MetaState>, [['zustand/persist', PersistedMeta]]>
 >
 
+/** A saved toggle that isn't a boolean keeps its current value. */
+function parseSettings(value: unknown, fallback: MetaSettings): MetaSettings {
+  const saved = isObject(value) ? value : {}
+  const flag = (field: unknown, other: boolean): boolean =>
+    typeof field === 'boolean' ? field : other
+  return {
+    sound: flag(saved.sound, fallback.sound),
+    haptics: flag(saved.haptics, fallback.haptics),
+  }
+}
+
 /**
- * Lays persisted data over today's defaults one level deep, so a settings key
- * or AI tier added in a later release gets its default instead of vanishing,
- * and a partial or malformed blob can't leave stats.tiers undefined.
+ * Validates persisted data field by field over today's defaults, so a settings
+ * key or AI tier added in a later release gets its default, and a malformed
+ * blob can't make a later read or write throw.
  */
 export function mergePersisted(
   persisted: unknown,
   current: MetaState,
 ): MetaState {
-  const saved = (persisted ?? {}) as Partial<PersistedMeta>
-  const savedStats = saved.stats ?? current.stats
+  const saved = isObject(persisted) ? persisted : {}
   return {
     ...current,
-    settings: { ...current.settings, ...saved.settings },
-    stats: {
-      ...current.stats,
-      ...savedStats,
-      tiers: { ...current.stats.tiers, ...savedStats.tiers },
-    },
+    settings: parseSettings(saved.settings, current.settings),
+    stats: parseStats(saved.stats, current.stats),
   }
 }
 
