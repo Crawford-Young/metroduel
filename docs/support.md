@@ -22,7 +22,7 @@ In a match against the AI, when you run out of health, you can watch an ad to co
 A match you leave early isn't saved and can't be resumed. The exception is a match where you used Second Wind, which counts as a loss.
 
 **How do I change my answer about ads and privacy?**
-Open Settings and tap Privacy options. The button shows only where the law gives you this choice. The app checks for that online when it starts, so if you expected the button, go online, close the app completely and open it again.
+Open Settings and tap Privacy options. The button shows only where the law gives you this choice. The app checks for that online when it starts, so if you expected the button and don't see it, go online, close the app completely and open it again.
 
 **How do I delete my stats?**
 Open Settings and tap Reset stats. This also locks every AI opponent except Rookie again, and it can't be undone.

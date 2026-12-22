@@ -26,7 +26,7 @@ Except for your answer about ads, the app uses this only to show your stats, unl
 It stays until you delete it:
 
 - **Settings, Reset stats** in the app clears your stats and matches. It keeps your settings and your answer about ads.
-- Deleting the app removes your stats, matches and settings from your iPhone. Copies in your backups stay until you delete those.
+- Deleting the app removes your stats, matches, settings and saved answer about ads from your iPhone. Copies in your backups stay until you delete those.
 
 The app doesn't use your microphone, camera, contacts or photos, and it doesn't ask for your location.
 
