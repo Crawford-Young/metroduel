@@ -10,6 +10,9 @@ module.exports = {
       ? pattern.replace(/\)\)$/, '|decode-uri-component))')
       : pattern,
   ),
+  // The first render in a file loads and transforms React Native inside that test's own time:
+  // ~0.3 s with a warm transform cache, ~6 s with a cold one, more on a CI runner.
+  testTimeout: 30_000,
   setupFiles: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: {
     // Most specific first: Jest uses the first pattern that matches.
