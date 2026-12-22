@@ -7,7 +7,11 @@ import {
 import { AccessibilityInfo } from 'react-native'
 
 import { HealthBar } from '@/components/match/health-bar'
-import { MatchHud } from '@/components/match/match-hud'
+import {
+  MatchHud,
+  useLeaveQuestion,
+  type MatchHudProps,
+} from '@/components/match/match-hud'
 import { STARTING_HP, type DuelPlayer } from '@/lib/duel/types'
 import { setFontScale } from '@/test-support/font-scale'
 import { setUpNativeStyles, styleOf } from '@/test-support/native-styles'
@@ -20,10 +24,20 @@ const fresh: DuelPlayer = { hp: STARTING_HP, wins: 0, multiplier: 1 }
 const hurt: DuelPlayer = { hp: 70, wins: 0, multiplier: 1 }
 const onARoll: DuelPlayer = { hp: STARTING_HP, wins: 2, multiplier: 3 }
 
+interface HudProps extends Omit<MatchHudProps, 'question'> {
+  readonly defeatStands?: boolean
+}
+
+/** The HUD with its question held above it, as the match screen does. */
+function Hud({ defeatStands = false, ...hud }: HudProps): React.JSX.Element {
+  const question = useLeaveQuestion({ over: hud.onExit === null, defeatStands })
+  return <MatchHud {...hud} question={question} />
+}
+
 describe('MatchHud', () => {
   it('reads each player card as a progressbar of health out of the starting HP', async () => {
     await render(
-      <MatchHud
+      <Hud
         names={['You', 'Pro AI']}
         players={[hurt, fresh]}
         activePlayer={0}
@@ -53,7 +67,7 @@ describe('MatchHud', () => {
 
   it('reads the multiplier in words and shows it as a badge', async () => {
     await render(
-      <MatchHud
+      <Hud
         names={['P1', 'P2']}
         players={[fresh, onARoll]}
         activePlayer={null}
@@ -72,7 +86,7 @@ describe('MatchHud', () => {
 
   it('says whose turn it is, and marks only that card selected', async () => {
     await render(
-      <MatchHud
+      <Hud
         names={['P1', 'P2']}
         players={[fresh, fresh]}
         activePlayer={1}
@@ -115,7 +129,7 @@ describe('MatchHud colours', () => {
 
   it('rings only the player whose turn it is in emerald', async () => {
     await render(
-      <MatchHud
+      <Hud
         names={['P1', 'P2']}
         players={[fresh, fresh]}
         activePlayer={0}
@@ -136,7 +150,7 @@ describe('MatchHud — leaving mid-match', () => {
 
   function renderHud(onExit: (() => void) | null): Promise<unknown> {
     return render(
-      <MatchHud
+      <Hud
         names={['P1', 'P2']}
         players={[fresh, fresh]}
         activePlayer={0}
@@ -167,6 +181,33 @@ describe('MatchHud — leaving mid-match', () => {
     announce.mockRestore()
   })
 
+  it('says, and announces, that leaving a revived match counts as a loss', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockClear() // RN's own mock keeps its calls
+      .mockImplementation(() => undefined)
+    await render(
+      <Hud
+        names={['You', 'Pro AI']}
+        players={[fresh, fresh]}
+        activePlayer={0}
+        roundNumber={2}
+        onExit={jest.fn()}
+        defeatStands
+      />,
+    )
+
+    await fireEvent.press(button('Exit'))
+    expect(screen.getByText('It counts as a loss.')).toBeOnTheScreen()
+    expect(screen.queryByText("It won't be saved.")).toBeNull()
+    expect(announce).toHaveBeenCalledTimes(1)
+    expect(announce).toHaveBeenCalledWith(
+      'Leave match? It counts as a loss.',
+      expect.anything(),
+    )
+    announce.mockRestore()
+  })
+
   it('stays on Stay, which sits where Exit was so a double tap is harmless', async () => {
     const onExit = jest.fn()
     await renderHud(onExit)
@@ -187,7 +228,7 @@ describe('MatchHud — leaving mid-match', () => {
     await fireEvent.press(button('Exit'))
 
     const hud = (onExit: (() => void) | null): React.JSX.Element => (
-      <MatchHud
+      <Hud
         names={['P1', 'P2']}
         players={[fresh, fresh]}
         activePlayer={null}
@@ -201,6 +242,7 @@ describe('MatchHud — leaving mid-match', () => {
 
     await screen.rerender(hud(jest.fn()))
     expect(button('Exit')).toBeOnTheScreen()
+    expect(screen.queryByText('Leave match?')).toBeNull()
   })
 })
 
@@ -212,18 +254,23 @@ describe('MatchHud at large text', () => {
 
   const LARGEST_IOS_SCALE = 3.571
 
-  async function renderAt(fontScale: number): Promise<void> {
+  async function renderAt(
+    fontScale: number,
+    onExit: (() => void) | null = jest.fn(),
+  ): Promise<void> {
     await setFontScale(fontScale)
     await render(
-      <MatchHud
+      <Hud
         names={['You', 'Maestro AI']}
         players={[fresh, fresh]}
         activePlayer={0}
         roundNumber={2}
-        onExit={jest.fn()}
+        onExit={onExit}
       />,
     )
   }
+  const topRow = (): ReturnType<typeof styleOf> =>
+    styleOf(screen.getByTestId('hud-top-row'))
   const card = (index: number): ReturnType<typeof styleOf> =>
     styleOf(screen.getByTestId(`hud-player-${index}`))
   const tagPosition = (): unknown => {
@@ -250,6 +297,21 @@ describe('MatchHud at large text', () => {
     }
     expect(tagPosition()).not.toBe('absolute')
     expect(screen.getByText('Round 2')).toBeOnTheScreen()
+  })
+
+  it('keeps the top row as tall as a button once the buttons are gone', async () => {
+    await renderAt(1, null)
+
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(topRow().minHeight).toBe(44)
+  })
+
+  it('wraps the top row only at large text', async () => {
+    await renderAt(1)
+    expect(topRow().flexWrap).toBeUndefined()
+
+    await setFontScale(LARGEST_IOS_SCALE)
+    expect(topRow().flexWrap).toBe('wrap')
   })
 
   it.each([1, LARGEST_IOS_SCALE])(

@@ -46,6 +46,11 @@ export interface MatchLoop {
   readonly revive: () => void
   /** Solo, player 1 just fell, this match's Second Wind is unused and ads could show as they fell. */
   readonly secondWindOffered: boolean
+  /**
+   * This match's Second Wind is used: until the match ends, leaving records
+   * the defeat it followed.
+   */
+  readonly defeatStands: boolean
   /** Records the finished match unless it already is. Safe to call repeatedly. */
   readonly finish: () => void
 }
@@ -135,6 +140,7 @@ export function useMatchLoop({
     rematch,
     revive,
     secondWindOffered,
+    defeatStands: loop.secondWindUsed,
     finish,
   }
 }

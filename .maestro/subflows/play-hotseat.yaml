@@ -18,11 +18,14 @@ appId: ${APP_ID}
           when:
             visible: "P1's turn"
           commands:
-            # Ready ignores presses for its arming delay: retry until it moves.
+            # Ready, Submit and Next round ignore presses for their arming
+            # delay: retry until the screen moves.
             - tapOn:
                 text: 'Ready'
                 retryTapIfNoChange: true
-            - tapOn: 'Submit'
+            - tapOn:
+                text: 'Submit'
+                retryTapIfNoChange: true
       - runFlow:
           when:
             visible: "P2's turn"
@@ -31,7 +34,9 @@ appId: ${APP_ID}
                 text: 'Ready'
                 retryTapIfNoChange: true
             - tapOn: 'Raise by 10'
-            - tapOn: 'Submit'
+            - tapOn:
+                text: 'Submit'
+                retryTapIfNoChange: true
       - runFlow:
           when:
             visible: 'Next round'

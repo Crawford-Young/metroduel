@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 
 /**
- * How long a button that appears under the tap pad ignores presses: an
- * over-eager extra tap can't skip a handoff or a result.
+ * How long a button that has just appeared ignores presses: an extra tap on
+ * the pad can't skip a handoff or a result, and a second tap on Ready, Next
+ * round or Start match can't count as a beat, use up a Listen or submit a guess.
  */
 export const ARMING_DELAY_MS = 400
 

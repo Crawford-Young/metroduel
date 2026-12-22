@@ -16,7 +16,39 @@ import {
 } from '@/lib/duel/types'
 
 const LEAVE_QUESTION = 'Leave match?'
-const LEAVE_NOTE = "It won't be saved."
+const NOT_SAVED_NOTE = "It won't be saved."
+const LOSS_NOTE = 'It counts as a loss.'
+
+export interface LeaveQuestion {
+  readonly asking: boolean
+  /** What leaving now does to the match. */
+  readonly note: string
+  readonly toggle: () => void
+}
+
+export interface UseLeaveQuestionOptions {
+  /** The match has ended; an open question is forgotten. */
+  readonly over: boolean
+  /** Leaving records a defeat (useMatchLoop's defeatStands). */
+  readonly defeatStands: boolean
+}
+
+/**
+ * The question Exit asks. Call it above the match's stages: at large text the
+ * HUD remounts with each one, which would drop the question or repeat its
+ * announcement.
+ */
+export function useLeaveQuestion({
+  over,
+  defeatStands,
+}: UseLeaveQuestionOptions): LeaveQuestion {
+  const [asking, setAsking] = useState(false)
+  // So neither a rematch nor a revive opens with it.
+  if (over && asking) setAsking(false)
+  const note = defeatStands ? LOSS_NOTE : NOT_SAVED_NOTE
+  useAnnouncement(asking ? `${LEAVE_QUESTION} ${note}` : null)
+  return { asking, note, toggle: () => setAsking(!asking) }
+}
 
 export interface MatchHudProps {
   readonly names: readonly [string, string]
@@ -25,6 +57,7 @@ export interface MatchHudProps {
   readonly roundNumber: number
   /** Leaves an unfinished match; null once it is over and has its own Exit. */
   readonly onExit: (() => void) | null
+  readonly question: LeaveQuestion
 }
 
 function RoundPill({
@@ -45,20 +78,22 @@ function RoundPill({
   )
 }
 
-interface PlayBarProps extends Pick<MatchHudProps, 'roundNumber'> {
+interface PlayBarProps extends Pick<MatchHudProps, 'roundNumber' | 'question'> {
   readonly onExit: () => void
 }
 
 /**
- * Exit and the round. Exit asks first: an abandoned match is gone for good,
+ * Exit and the round. Exit asks first: an abandoned match can't be resumed,
  * and in hot-seat the phone changes hands by its edges every turn. The answer
  * stays in this row, so the pad below holds still at the default text size,
  * and Stay takes Exit's place, so a double tap leaves nothing. At large text
  * the three wrap onto lines of their own.
  */
-function PlayBar({ roundNumber, onExit }: PlayBarProps): React.JSX.Element {
-  const [asking, setAsking] = useState(false)
-  useAnnouncement(asking ? `${LEAVE_QUESTION} ${LEAVE_NOTE}` : null)
+function PlayBar({
+  roundNumber,
+  question: { asking, note, toggle },
+  onExit,
+}: PlayBarProps): React.JSX.Element {
   const large = useLargeText()
   // Equal sides keep the middle centred; large text needs all the width.
   const side = large ? '' : 'flex-1'
@@ -70,7 +105,7 @@ function PlayBar({ roundNumber, onExit }: PlayBarProps): React.JSX.Element {
           label={asking ? 'Stay' : 'Exit'}
           variant="outline"
           className="px-3 py-2"
-          onPress={() => setAsking(!asking)}
+          onPress={toggle}
         />
       </View>
       {asking ? (
@@ -79,7 +114,7 @@ function PlayBar({ roundNumber, onExit }: PlayBarProps): React.JSX.Element {
           accessibilityLiveRegion="polite"
         >
           <AppText variant="heading">{LEAVE_QUESTION}</AppText>
-          <AppText variant="muted">{LEAVE_NOTE}</AppText>
+          <AppText variant="muted">{note}</AppText>
         </View>
       ) : (
         <RoundPill roundNumber={roundNumber} />
@@ -160,18 +195,24 @@ export function MatchHud({
   activePlayer,
   roundNumber,
   onExit,
+  question,
 }: MatchHudProps): React.JSX.Element {
   const large = useLargeText()
   return (
     <View className="w-full gap-3 px-4 pt-2">
       {/* As tall as its buttons even without them, so the cards stay put. */}
       <View
+        testID="hud-top-row"
         className={`min-h-[44px] w-full flex-row items-center gap-2 ${
           large ? 'flex-wrap' : 'justify-center'
         }`}
       >
         {onExit ? (
-          <PlayBar roundNumber={roundNumber} onExit={onExit} />
+          <PlayBar
+            roundNumber={roundNumber}
+            question={question}
+            onExit={onExit}
+          />
         ) : (
           <RoundPill roundNumber={roundNumber} />
         )}

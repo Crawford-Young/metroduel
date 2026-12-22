@@ -14,12 +14,15 @@ appId: ${APP_ID}
     while:
       notVisible: '(?i)match over'
     commands:
+      # Submit and Next round ignore presses for their arming delay: retry
+      # until the screen moves.
       - runFlow:
           when:
             visible: 'Submit'
           commands:
-            - tapOn: 'Submit'
-      # Next round ignores presses for its arming delay: retry until it moves.
+            - tapOn:
+                text: 'Submit'
+                retryTapIfNoChange: true
       - runFlow:
           when:
             visible: 'Next round'

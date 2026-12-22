@@ -21,6 +21,10 @@ function fakePlayback(): TempoPlayback & { play: jest.Mock } {
   return { play: jest.fn() }
 }
 
+/** Lets the buttons that just appeared arm. */
+const arm = (): Promise<void> =>
+  act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
+
 beforeEach(() => jest.useFakeTimers())
 afterEach(() => jest.useRealTimers())
 
@@ -104,6 +108,24 @@ describe('HumanTurn — hot-seat handoff', () => {
     expect(screen.queryByTestId('match-actions')).toBeNull()
   })
 
+  it('opens the turn on a fresh stage, so it starts scrolled to the top', async () => {
+    await render(
+      <HumanTurn
+        player="P2"
+        mode="tap"
+        target={137}
+        handoff
+        onSubmit={jest.fn()}
+        useTempoPlaybackImpl={fakePlayback}
+      />,
+    )
+    const handoffStage = screen.getByTestId('match-stage-body')
+
+    await arm()
+    await fireEvent.press(screen.getByRole('button', { name: 'Ready' }))
+    expect(screen.getByTestId('match-stage-body') === handoffStage).toBe(false)
+  })
+
   it('goes straight to the round without a handoff', async () => {
     await render(
       <HumanTurn
@@ -138,6 +160,7 @@ describe('HumanTurn — tap mode', () => {
     expect(screen.getByLabelText('0 of 4 taps')).toBeOnTheScreen()
     expect(screen.getByLabelText('100 BPM')).toBeOnTheScreen()
 
+    await arm()
     jest.setSystemTime(0)
     await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
 
@@ -163,6 +186,7 @@ describe('HumanTurn — tap mode', () => {
       />,
     )
     const tap = screen.getByRole('button', { name: 'Tap' })
+    await arm()
 
     // Intervals of 400, 600 and 500 ms average 500 ms -> 120 BPM.
     for (const at of [0, 400, 1000, 1500]) {
@@ -186,7 +210,8 @@ describe('HumanTurn — tap pad', () => {
   const reduceMotion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
   afterAll(() => reduceMotion.mockRestore())
 
-  async function renderTapTurn(reduced: boolean): Promise<void> {
+  /** Renders the turn with its pad armed, unless told not to wait. */
+  async function renderTapTurn(reduced: boolean, armed = true): Promise<void> {
     reduceMotion.mockResolvedValue(reduced)
     await render(
       <HumanTurn
@@ -198,11 +223,27 @@ describe('HumanTurn — tap pad', () => {
         useTempoPlaybackImpl={fakePlayback}
       />,
     )
+    if (armed) await arm()
   }
   const tap = (): Promise<void> =>
     fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
   const pipFills = (): unknown[] =>
     screen.getAllByTestId('beat-pip').map((pip) => styleOf(pip).backgroundColor)
+
+  it('ignores taps for the arming delay, without fading', async () => {
+    await renderTapTurn(false, false)
+    const pad = screen.getByRole('button', { name: 'Tap' })
+    expect(pad).toBeDisabled()
+    expect(styleOf(pad).opacity).toBeUndefined()
+
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
+    await tap()
+    expect(screen.getByLabelText('0 of 4 taps')).toBeOnTheScreen()
+
+    await act(() => jest.advanceTimersByTime(1))
+    await tap()
+    expect(screen.getByLabelText('1 of 4 taps')).toBeOnTheScreen()
+  })
 
   it('fills one pip per tap, and moves nothing', async () => {
     await renderTapTurn(false)
@@ -249,11 +290,13 @@ describe('HumanTurn — tap pad', () => {
 })
 
 describe('HumanTurn — guess mode', () => {
-  function renderGuess(
+  /** Renders the turn with Submit armed, unless told not to wait. */
+  async function renderGuess(
     playback = fakePlayback(),
     onSubmit: jest.Mock = jest.fn(),
-  ): Promise<unknown> {
-    return render(
+    armed = true,
+  ): Promise<void> {
+    await render(
       <HumanTurn
         player="P1"
         mode="guess"
@@ -263,7 +306,36 @@ describe('HumanTurn — guess mode', () => {
         useTempoPlaybackImpl={() => playback}
       />,
     )
+    if (armed) await arm()
   }
+
+  it('ignores Submit for the arming delay, so a stray tap cannot answer', async () => {
+    const onSubmit = jest.fn()
+    await renderGuess(fakePlayback(), onSubmit, false)
+    const submit = screen.getByRole('button', { name: 'Submit' })
+
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
+    await fireEvent.press(submit)
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await act(() => jest.advanceTimersByTime(1))
+    await fireEvent.press(submit)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores Listen for the arming delay, so a stray tap cannot use one up', async () => {
+    const playback = fakePlayback()
+    await renderGuess(playback, jest.fn(), false)
+    const listen = screen.getByRole('button', { name: 'Listen' })
+
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
+    await fireEvent.press(listen)
+    expect(playback.play).not.toHaveBeenCalled()
+
+    await act(() => jest.advanceTimersByTime(1))
+    await fireEvent.press(listen)
+    expect(playback.play).toHaveBeenCalledTimes(1)
+  })
 
   it('never shows the target', async () => {
     await renderGuess()

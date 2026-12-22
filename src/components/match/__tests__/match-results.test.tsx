@@ -116,12 +116,17 @@ describe('MatchReveal', () => {
   it('explains a revive: the lost round, then back on the revive HP', async () => {
     // A defeat only reaches the reveal through a Second Wind.
     const lost: RoundResult = { ...P1_WINS, winner: 1, defeated: true }
+    const announce = spyOnAnnounce()
     await render(<MatchReveal names={NAMES} result={lost} onNext={jest.fn()} />)
 
     expect(screen.getByText('P2 wins the round')).toBeOnTheScreen()
     expect(
       screen.getByText(`Second Wind — back on ${REVIVE_HP} HP`),
     ).toBeOnTheScreen()
+    expect(announce).toHaveBeenCalledTimes(1)
+    expect(announce.mock.calls[0][0]).toMatch(
+      /P1 loses 56 HP\. Second Wind — back on 80 HP\.$/,
+    )
   })
 
   it('calls an exact answer zero off, with no sign', async () => {

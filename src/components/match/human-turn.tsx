@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { ArmedButton } from '@/components/match/armed-button'
 import { BEATS, TapPips } from '@/components/match/beat-pips'
 import { BpmPicker } from '@/components/match/bpm-picker'
 import { MatchStage } from '@/components/match/match-stage'
 import { TapPad } from '@/components/match/tap-pad'
-import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
-import { useArmed } from '@/hooks/useArmed'
 import {
   useTapTempo,
   type TapTempo,
@@ -55,9 +54,6 @@ export function HumanTurn({
     onComplete: onSubmit,
   })
   const playback = useTempoPlaybackImpl()
-  // Ready sits in the action area, away from the pad P1 just used; the
-  // arming delay is a backstop for a tap that still lands there.
-  const armed = useArmed()
 
   if (!revealed) {
     return (
@@ -65,12 +61,7 @@ export function HumanTurn({
       <MatchStage
         key="handoff"
         actions={
-          <Button
-            label="Ready"
-            disabled={!armed}
-            dimmed={false}
-            onPress={() => setRevealed(true)}
-          />
+          <ArmedButton label="Ready" onPress={() => setRevealed(true)} />
         }
       >
         <View className="w-full max-w-sm items-center gap-6">
@@ -123,7 +114,7 @@ export function HumanTurn({
         >
           Guess the tempo
         </AppText>
-        <Button
+        <ArmedButton
           variant="outline"
           accessibilityHint={`Plays ${PLAYBACK_BEATS} beats of the tempo to guess`}
           label={
@@ -136,7 +127,7 @@ export function HumanTurn({
           }}
         />
         <BpmPicker value={guess} onChange={setGuess} />
-        <Button label="Submit" onPress={() => onSubmit(guess)} />
+        <ArmedButton label="Submit" onPress={() => onSubmit(guess)} />
       </View>
     </MatchStage>
   )

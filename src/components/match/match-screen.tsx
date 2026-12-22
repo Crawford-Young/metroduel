@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native'
 
 import { AiTurn } from '@/components/match/ai-turn'
 import { HumanTurn } from '@/components/match/human-turn'
-import { MatchHud } from '@/components/match/match-hud'
+import { MatchHud, useLeaveQuestion } from '@/components/match/match-hud'
 import { MatchReveal } from '@/components/match/match-reveal'
 import { MatchSetup, type MatchConfig } from '@/components/match/match-setup'
 import { MatchStage, StageHeader } from '@/components/match/match-stage'
@@ -122,6 +122,8 @@ function MatchPlay({
   const [pending, setPending] = useState<VictoryPending>('none')
   const [noReward, setNoReward] = useState(false)
   const largeText = useLargeText()
+  const over = state.phase === 'victory'
+  const question = useLeaveQuestion({ over, defeatStands: loop.defeatStands })
   const names = playerNames(opponent)
 
   /** Leaves the finished match: record it, maybe an interstitial, then go. */
@@ -216,7 +218,8 @@ function MatchPlay({
       players={state.players}
       activePlayer={activePlayer(state)}
       roundNumber={state.roundNumber}
-      onExit={state.phase === 'victory' ? null : onExit}
+      onExit={over ? null : onExit}
+      question={question}
     />
   )
   // The content keeps its place in the tree either way, so changing the text

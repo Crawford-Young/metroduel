@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 
+import { ArmedButton } from '@/components/match/armed-button'
 import { MatchStage } from '@/components/match/match-stage'
 import {
   DamageLine,
@@ -8,11 +9,11 @@ import {
   winLine,
   type RoundSummaryProps,
 } from '@/components/match/round-summary'
-import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
 import { useAnnouncement } from '@/hooks/useAnnouncement'
-import { useArmed } from '@/hooks/useArmed'
 import { REVIVE_HP } from '@/lib/match/loop'
+
+const SECOND_WIND_LINE = `Second Wind — back on ${REVIVE_HP} HP`
 
 export interface MatchRevealProps extends RoundSummaryProps {
   readonly onNext: () => void
@@ -24,26 +25,20 @@ export function MatchReveal({
   result,
   onNext,
 }: MatchRevealProps): React.JSX.Element {
-  // Next round sits in the action area, away from the pad; the arming delay
-  // is a backstop so an extra tap can't skip the result.
-  const armed = useArmed()
   const headline =
     result.winner === null
       ? 'Tie — no damage'
       : `${winLine(names[result.winner])} the round`
+  // A defeat only reaches the reveal through a Second Wind.
+  const revived = result.defeated
   // The AI's answer lands by itself, so say what it was.
-  useAnnouncement(`${headline}. ${roundSpoken({ names, result })}`)
+  useAnnouncement(
+    `${headline}. ${roundSpoken({ names, result })}${
+      revived ? ` ${SECOND_WIND_LINE}.` : ''
+    }`,
+  )
   return (
-    <MatchStage
-      actions={
-        <Button
-          label="Next round"
-          disabled={!armed}
-          dimmed={false}
-          onPress={onNext}
-        />
-      }
-    >
+    <MatchStage actions={<ArmedButton label="Next round" onPress={onNext} />}>
       <View className="w-full max-w-sm items-center gap-6">
         <View className="items-center gap-1">
           <AppText
@@ -60,10 +55,9 @@ export function MatchReveal({
         </View>
         <RoundAnswers names={names} result={result} />
         <DamageLine names={names} result={result} />
-        {/* A defeat only reaches the reveal through a Second Wind. */}
-        {result.defeated ? (
+        {revived ? (
           <AppText variant="body" className="text-center">
-            {`Second Wind — back on ${REVIVE_HP} HP`}
+            {SECOND_WIND_LINE}
           </AppText>
         ) : null}
       </View>
