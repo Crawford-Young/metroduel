@@ -153,7 +153,7 @@ function LadderTotal({
     <View
       accessible
       accessibilityLabel={`All tiers: ${spokenRecord(total)}`}
-      className="pr-4"
+      className="max-w-full pr-4"
     >
       <WinLoss {...total} />
     </View>
@@ -221,6 +221,8 @@ function RecentMatch({
 }: {
   readonly match: MatchRecord
 }): React.JSX.Element {
+  // A fact stays on one line until large text could make it wider than the card.
+  const space = useLargeText() ? ' ' : NBSP
   const rounds = count(match.rounds, 'round', 'rounds')
   const mode = MODE_LABELS[match.mode]
   const hotSeat = match.opponent === 'hotseat'
@@ -248,7 +250,7 @@ function RecentMatch({
         {headline.join(DOT)}
       </Text>
       <AppText variant="muted" style={TABULAR_NUMS}>
-        {detail.map((fact) => fact.replaceAll(' ', NBSP)).join(DOT)}
+        {detail.map((fact) => fact.replaceAll(' ', space)).join(DOT)}
       </AppText>
     </View>
   )

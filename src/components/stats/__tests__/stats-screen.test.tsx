@@ -160,6 +160,18 @@ describe('StatsScreen — with matches played', () => {
       within(items[2]).getByText('Guess · 4 rounds · dealt 100 · took 35'),
     ).toBeOnTheScreen()
   })
+
+  it('keeps each fact on one line, until large text needs it to wrap', async () => {
+    await setFontScale(1)
+    await render(<StatsScreen stats={played(hotSeat)} onBack={jest.fn()} />)
+    // Read raw: text queries treat a non-breaking space as a normal one.
+    const drawn = (): unknown => screen.getByText(/P1 dealt/).props.children
+
+    expect(drawn()).toContain('P1\u00a0dealt\u00a080')
+    await setFontScale(3)
+    expect(drawn()).toContain('P1 dealt 80')
+  })
+
   it('reads each match aloud as one sentence, without the dots', async () => {
     await render(
       <StatsScreen stats={played(rookieWin, hotSeat)} onBack={jest.fn()} />,
@@ -233,6 +245,20 @@ describe('StatsScreen styles', () => {
     expect(basis()).toBe('40%')
     await setFontScale(3)
     expect(basis()).toBe('100%')
+  })
+
+  it('keeps the all-tiers total inside the screen, so it can wrap', async () => {
+    await render(<StatsScreen stats={played(rookieWin)} onBack={jest.fn()} />)
+
+    expect(styleOf(screen.getByLabelText(/^All tiers/)).maxWidth).toBe('100%')
+  })
+
+  it('sets a recent match in equal-width digits', async () => {
+    await render(<StatsScreen stats={played(rookieWin)} onBack={jest.fn()} />)
+
+    expect(styleOf(screen.getByText(/dealt 100/)).fontVariant).toEqual([
+      'tabular-nums',
+    ])
   })
 
   it('wraps a ladder row that is too narrow for its text', async () => {

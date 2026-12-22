@@ -55,20 +55,21 @@ describe.each(['card', 'pill'] as const)('Choice (%s)', (variant) => {
 describe('Choice height', () => {
   setUpNativeStyles(
     'components/ui/min-target.ts',
-    'components/match/match-setup.tsx',
+    // Compiles the caller's class below.
+    'components/ui/__tests__/choice.test.tsx',
   )
 
   it('follows a taller min-h-* from the caller', async () => {
     await render(
       <Choice
         title="Rookie"
-        className="min-h-[80px]"
+        className="min-h-16"
         selected
         onSelect={jest.fn()}
       />,
     )
 
-    expect(styleOf(screen.getByRole('radio')).minHeight).toBe(80)
+    expect(styleOf(screen.getByRole('radio')).minHeight).toBe(56)
   })
 })
 
