@@ -52,7 +52,7 @@ describe('MatchSetup', () => {
       screen.getByRole('radio', { name: /^Rookie/, checked: true }),
     ).toBeOnTheScreen()
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Start Match' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Start match' }))
     expect(onStart).toHaveBeenCalledWith({ mode: 'tap', opponent: 'rookie' })
   })
 
@@ -72,7 +72,7 @@ describe('MatchSetup', () => {
     await render(<MatchSetup stats={emptyStats()} onStart={onStart} />)
 
     await fireEvent.press(screen.getByRole('radio', { name: /^Maestro/ }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Start Match' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Start match' }))
 
     expect(onStart).toHaveBeenCalledWith({ mode: 'tap', opponent: 'rookie' })
   })
@@ -88,7 +88,7 @@ describe('MatchSetup', () => {
 
     await fireEvent.press(screen.getByRole('radio', { name: /^Rookie/ }))
     await fireEvent.press(screen.getByRole('radio', { name: /Guess the BPM/ }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Start Match' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Start match' }))
 
     expect(onStart).toHaveBeenCalledWith({ mode: 'guess', opponent: 'rookie' })
   })
@@ -100,7 +100,7 @@ describe('MatchSetup', () => {
     await fireEvent.press(screen.getByRole('radio', { name: /Hot-seat/ }))
 
     expect(screen.queryByRole('radio', { name: /^Rookie/ })).toBeNull()
-    await fireEvent.press(screen.getByRole('button', { name: 'Start Match' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Start match' }))
     expect(onStart).toHaveBeenCalledWith({ mode: 'tap', opponent: 'hotseat' })
   })
 
@@ -113,7 +113,7 @@ describe('MatchSetup', () => {
     await fireEvent.press(screen.getByRole('radio', { name: /^Regular/ }))
     await fireEvent.press(screen.getByRole('radio', { name: /Hot-seat/ }))
     await fireEvent.press(screen.getByRole('radio', { name: /Solo vs AI/ }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Start Match' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Start match' }))
 
     expect(onStart).toHaveBeenCalledWith({ mode: 'tap', opponent: 'regular' })
   })

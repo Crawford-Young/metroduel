@@ -1,9 +1,11 @@
 /**
  * Semantic colour tokens. Each has a light DEFAULT and a `dark` shade; pair
  * them as `bg-background dark:bg-background-dark`. NativeWind's `dark:` follows
- * the system colour scheme (darkMode 'media'). The primitives in
- * src/components/ui/ hold the pairings so screens rarely spell them out; the
- * JSON is importable for the rare prop that takes a colour value, not a class.
+ * the system colour scheme (darkMode 'media'); useAppColorScheme gives code the
+ * same answer, and makes it dark when the OS states no preference. The
+ * primitives in src/components/ui/ hold the pairings so screens rarely spell
+ * them out; the JSON is importable for the rare prop that takes a colour value,
+ * not a class.
  */
 const colors = require('./src/theme/colors.json')
 

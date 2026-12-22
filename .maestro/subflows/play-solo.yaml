@@ -1,14 +1,14 @@
 # From the menu: one guess-mode match against the Rookie AI, then back to the
 # menu. Guess mode needs no tap timing: each round is just Submit. Ads are off
 # under Maestro, so no Second Wind offer or interstitial interrupts.
-# Button labels render uppercase, hence the case-insensitive patterns.
+# "Match over" renders uppercase, hence its case-insensitive pattern.
 appId: ${APP_ID}
 ---
 - tapOn:
     id: menu-play
 - tapOn: 'Guess the BPM.*'
 - assertVisible: 'Solo vs AI.*'
-- tapOn: '(?i)start match'
+- tapOn: 'Start match'
 - repeat:
     times: 200 # a cap, not a target: a match ends well before this
     while:
@@ -16,23 +16,23 @@ appId: ${APP_ID}
     commands:
       - runFlow:
           when:
-            visible: '(?i)submit'
+            visible: 'Submit'
           commands:
-            - tapOn: '(?i)submit'
+            - tapOn: 'Submit'
       # Next round ignores presses for its arming delay: retry until it moves.
       - runFlow:
           when:
-            visible: '(?i)next round'
+            visible: 'Next round'
           commands:
             - tapOn:
-                text: '(?i)next round'
+                text: 'Next round'
                 retryTapIfNoChange: true
       # Paces the loop while the AI thinks (its spinner never settles).
       - waitForAnimationToEnd:
           timeout: 1000
 - assertVisible: '(?i)match over' # fails loudly if the cap ran out first
 - tapOn:
-    text: '(?i)exit'
+    text: 'Exit'
     retryTapIfNoChange: true
 - assertVisible:
     id: menu-play

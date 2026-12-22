@@ -74,7 +74,8 @@ describe('settings route', () => {
     await renderAt('/settings')
 
     await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
-    await fireEvent.press(screen.getByRole('button', { name: 'Yes, reset' }))
+    expect(screen.getByText('Reset all stats?')).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset stats' }))
 
     expect(useMetaStore.getState().stats).toEqual(emptyStats())
   })
