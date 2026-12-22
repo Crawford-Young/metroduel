@@ -15,7 +15,8 @@ What the App Store listing needs before MetroDuel can be sent for review. How to
 - [ ] Name (30 characters) and subtitle (30 characters)
 - [ ] Description, promotional text and keywords (100 characters, separated by commas)
 - [ ] Category: Games, with Music as the likely subcategory
-- [ ] Support URL and privacy policy URL. Apple requires both, and neither page exists yet.
+- [ ] Support URL and privacy policy URL. Apple requires both. The pages are drafted in [`support.md`](./support.md) and [`privacy-policy.md`](./privacy-policy.md): fill in each `[BLANK]`, then put them on a public website.
+- [ ] Link to the privacy policy inside the app, which Apple also requires. Settings can show it once the page has an address.
 - [ ] Screenshots for the iPhone sizes App Store Connect asks for. The app is iPhone only, so no iPad set. Suggested: menu, tap turn, guess turn, round result, victory, stats.
 - [ ] Copyright line and price (free)
 - [ ] Content rights: say whether the app shows third-party content (the ads are the only candidate)
@@ -23,14 +24,19 @@ What the App Store listing needs before MetroDuel can be sent for review. How to
 
 ## Privacy
 
-Matches, stats and settings stay on the phone, and there is no account or server. AdMob is the only part that collects data.
+Matches, stats and settings are saved only on the phone (and in its backups), and there is no account or server. AdMob is the only part that collects data.
 
 - [ ] Privacy labels in App Store Connect, filled in from Google's list of what the Mobile Ads SDK collects
 - [ ] Decide on tracking. The app doesn't ask for App Tracking Transparency permission today. Asking for it needs `userTrackingUsageDescription` on the AdMob plugin and an IDFA message in AdMob.
 - [ ] Decide on `skAdNetworkItems` for the AdMob plugin, which lets ad networks measure installs. None are set.
 - [ ] Consent message published in AdMob for the regions that need one, then the consent form and the Privacy options row checked on a phone
 - [ ] App linked to its store listing in AdMob, with an `app-ads.txt` on the developer website, so AdMob can verify it
-- [ ] Privacy policy covers AdMob and what stays on the phone
+- [ ] Privacy policy checked against its sources before it is published:
+  - What the app saves: `MatchRecord` and `MetaStats` in `src/lib/meta/stats.ts`, `MetaSettings` in `src/hooks/useMetaStore.ts`. MMKV keeps it in the app's Documents folder, which iPhone backups include.
+  - What Google collects: [Google's list for the Mobile Ads SDK](https://developers.google.com/admob/ios/privacy/data-disclosure). The draft was written from search extracts of Google's iOS and Unity versions of that page, so compare it with the page itself.
+  - When Google's ads software starts: `src/lib/ads/controller.ts` starts it only once consent allows, and `delayAppMeasurementInit` in `app.config.js` holds its usage data back until then.
+  - No tracking permission: if the decision above changes, the paragraph on the advertising identifier has to change too.
+- [ ] Decide whether the game is meant for children under 13. If it is, ad requests must be marked for children, and Apple's and AdMob's rules are stricter.
 
 ## Age rating
 

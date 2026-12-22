@@ -34,6 +34,14 @@ module.exports = ({ config }) => ({
   ...config,
   plugins: [
     ...(config.plugins ?? []),
-    ['react-native-google-mobile-ads', { iosAppId: resolveIosAppId() }],
+    [
+      'react-native-google-mobile-ads',
+      {
+        iosAppId: resolveIosAppId(),
+        // Without this the ads SDK sends usage data at launch, before the
+        // consent form is answered.
+        delayAppMeasurementInit: true,
+      },
+    ],
   ],
 })
