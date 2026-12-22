@@ -34,7 +34,8 @@ Matches, stats and settings are saved only on the phone (and in its backups), an
 - [ ] Privacy policy checked against its sources before it is published:
   - What the app saves: `MatchRecord` and `MetaStats` in `src/lib/meta/stats.ts`, `MetaSettings` in `src/hooks/useMetaStore.ts`. MMKV keeps it in the app's Documents folder, which iPhone backups include.
   - What Google collects: [Google's list for the Mobile Ads SDK](https://developers.google.com/admob/ios/privacy/data-disclosure). The draft was written from search extracts of Google's iOS and Unity versions of that page, so compare it with the page itself.
-  - When Google's ads software starts: `src/lib/ads/controller.ts` starts it only once consent allows, and `delayAppMeasurementInit` in `app.config.js` holds its usage data back until then.
+  - When Google's ads software starts: `src/lib/ads/controller.ts` starts it only once Google's consent check says ads can be requested. That means the player has answered, not that they said yes: after a no, limited ads can still show. `delayAppMeasurementInit` in `app.config.js` holds its usage data back until the start.
+  - Who else gets data: the [ad partners](https://support.google.com/admob/answer/10113004) chosen in AdMob. Google's default is its commonly used set, and its policy wants each one named to players in the EEA, the UK and Switzerland.
   - No tracking permission: if the decision above changes, the paragraph on the advertising identifier has to change too.
 - [ ] Decide whether the game is meant for children under 13. If it is, ad requests must be marked for children, and Apple's and AdMob's rules are stricter.
 
