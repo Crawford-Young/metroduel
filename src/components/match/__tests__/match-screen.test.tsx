@@ -200,24 +200,6 @@ describe('MatchScreen — hot-seat', () => {
     expect(health('P2')).toHaveAccessibilityValue({ now: STARTING_HP })
   })
 
-  it('swallows an extra tap on the handoff and on the reveal', async () => {
-    await startHotSeat()
-    await pressArmed('Ready')
-    await tapFour(EXACT)
-
-    // A fifth tap lands where P2's Ready now sits: the handoff must hold.
-    await press('Ready')
-    expect(screen.getByText("P2's turn")).toBeOnTheScreen()
-    expect(screen.queryByRole('button', { name: 'Tap' })).toBeNull()
-
-    await pressArmed('Ready')
-    await tapFour(OFF_40)
-
-    // Same for the result: an extra tap must not skip it.
-    await press('Next round')
-    expect(screen.getByText('P1 wins the round')).toBeOnTheScreen()
-  })
-
   it('plays to victory and records the match once, with the HP removed', async () => {
     const { onRecord, onExit, ads } = await startHotSeat()
     await hotSeatRound(EXACT, OFF_80) // P2 on 80; P1 now x2
@@ -564,61 +546,69 @@ describe('MatchScreen — solo', () => {
 })
 
 /**
- * A stray fifth tap, one beat after the fourth, lands where the tap pad was.
- * RNTL has no layout, so this proves the structure, not pixels: the pad lives
- * in the stage body, and on the screen that follows the body holds no button
- * at all (every button is in the separate action area below it). The live
- * Playwright pass hit-tests the pad's real footprint.
+ * A stray extra tap can arrive as soon as the next screen is up. RNTL has no
+ * layout, so these press the follow-up button itself, a moment before it arms,
+ * and check it also sits outside the body that held the tap pad.
  */
-async function strayTapWherePadWas(beatMs: number): Promise<void> {
-  await act(() => jest.advanceTimersByTime(beatMs))
-  const body = screen.getByTestId('match-stage-body')
-  expect(within(body).queryAllByRole('button')).toHaveLength(0)
-  await fireEvent.press(body)
-}
+describe('MatchScreen — a stray tap on a button that just appeared', () => {
+  async function pressBeforeArmed(name: string): Promise<void> {
+    const body = within(screen.getByTestId('match-stage-body'))
+    expect(body.queryAllByRole('button')).toHaveLength(0)
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
+    await press(name)
+  }
 
-function expectPadInBody(): void {
-  expect(
-    within(screen.getByTestId('match-stage-body')).getByRole('button', {
-      name: 'Tap',
-    }),
-  ).toBeOnTheScreen()
-}
+  /** The rest of the arming delay, then the same press. */
+  async function pressOnceArmed(name: string): Promise<void> {
+    await act(() => jest.advanceTimersByTime(1))
+    await press(name)
+  }
 
-describe.each([
-  // [label, the beat (ms) of the tapping that ends in a stray tap, P1's taps for the victory run]
-  ['40 BPM', EXACT, OFF_160],
-  ['120 BPM', OFF_80, EXACT],
-])('MatchScreen — a stray tap at %s', (_label, beat, p1ForVictory) => {
-  it('presses nothing on the handoff or the reveal', async () => {
+  it('holds the handoff', async () => {
     await startHotSeat()
     await pressArmed('Ready')
-    expectPadInBody()
-    await tapFour(beat)
-    await strayTapWherePadWas(beat)
-    expect(screen.getByText("P2's turn")).toBeOnTheScreen()
+    const body = within(screen.getByTestId('match-stage-body'))
+    expect(body.getByRole('button', { name: 'Tap' })).toBeOnTheScreen()
+    await tapFour(EXACT)
+
+    await pressBeforeArmed('Ready')
     expect(screen.queryByRole('button', { name: 'Tap' })).toBeNull()
 
-    await pressArmed('Ready')
-    expectPadInBody()
-    await tapFour(beat) // same tempo: a tie, so a reveal follows
-    await strayTapWherePadWas(beat)
-    expect(screen.getByText('Tie — no damage')).toBeOnTheScreen()
+    await pressOnceArmed('Ready')
+    expect(screen.getByRole('button', { name: 'Tap' })).toBeOnTheScreen()
   })
 
-  it('presses nothing on the victory screen', async () => {
-    const { onExit } = await startHotSeat()
-    while (screen.queryByText('Match over') === null) {
-      if (screen.queryByText(/wins the round/)) await pressArmed('Next round')
-      await pressArmed('Ready')
-      await tapFour(p1ForVictory)
-      await pressArmed('Ready')
-      expectPadInBody()
-      await tapFour(beat)
-    }
-    await strayTapWherePadWas(beat)
+  it('holds the round result', async () => {
+    await startHotSeat()
+    await hotSeatRound(EXACT, OFF_40)
+
+    await pressBeforeArmed('Next round')
+    expect(screen.getByText('P1 wins the round')).toBeOnTheScreen()
+
+    await pressOnceArmed('Next round')
+    expect(screen.getByText("P1's turn")).toBeOnTheScreen()
+  })
+
+  it('holds the victory screen against Rematch', async () => {
+    await startHotSeat()
+    await hotSeatRound(EXACT, OFF_160)
+
+    await pressBeforeArmed('Rematch')
     expect(screen.getByText('Match over')).toBeOnTheScreen()
+
+    await pressOnceArmed('Rematch')
+    expect(screen.getByText("P1's turn")).toBeOnTheScreen()
+  })
+
+  it('holds the victory screen against Exit', async () => {
+    const { onExit } = await startHotSeat()
+    await hotSeatRound(EXACT, OFF_160)
+
+    await pressBeforeArmed('Exit')
     expect(onExit).not.toHaveBeenCalled()
+
+    await pressOnceArmed('Exit')
+    expect(onExit).toHaveBeenCalledTimes(1)
   })
 })
 
