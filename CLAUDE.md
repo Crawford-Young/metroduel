@@ -55,3 +55,4 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 
 - `pnpm-workspace.yaml` denies `unrs-resolver`'s install script explicitly (`allowBuilds: false`, read by pnpm 10.33 and 11; `ignoredBuiltDependencies` kept for older pnpm 10 builds), so installs stay clean under both majors.
 - `.github/workflows/ci.yml` runs lint, `format:check`, typecheck, Jest (100% coverage) and `pnpm audit --audit-level=high`. Every `pnpm-workspace.yaml` override carries its advisory and drop condition inline.
+- Dependabot skips the packages the Expo SDK pins, patches included (security updates still come). Pick up SDK patches by hand: `pnpm exec expo install --check` lists them, then `pnpm add` the versions it names.
