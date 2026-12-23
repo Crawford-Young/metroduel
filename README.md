@@ -58,6 +58,8 @@ pnpm start        # Metro dev server (needs a dev build on device for native mod
 | `pnpm lint`                         | ESLint (expo flat config + strict TS)                            |
 | `pnpm format` / `pnpm format:check` | Prettier write / check                                           |
 
+`node tools/ladder/measure.mjs` plays thousands of solo matches with the game's own code and prints how five kinds of player do against each AI tier. See [`tools/ladder/README.md`](./tools/ladder/README.md).
+
 ## Environment
 
 Copy `.env.example` to `.env.local` and fill in as needed. Every value is optional.
