@@ -45,7 +45,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 
 `react-native-mmkv`, `react-native-audio-api`, and `react-native-google-mobile-ads` are native modules. **Expo Go cannot run them** — all device QA uses an EAS dev build (`eas build --profile development`, which needs `expo-dev-client`) or a local prebuild. The runbook is in the README; store work left is in `docs/store-checklist.md`. Unit tests mock these modules: `jest.setup.ts` stubs the `react-native-nitro-modules` bridge, and `react-native-mmkv` then serves its own in-memory mock under Jest; `react-native-worklets` (under Reanimated) is swapped for the mock it ships.
 
-`patches/react-native-audio-api@1.0.2.patch` takes the library's microphone permission, live input and voice processing calls out of the iOS build, because Apple rejects an upload that references it without `NSMicrophoneUsageDescription` (ITMS-90683) and the game never records. Recording permission always answers "Denied"; playback behaves as before. The patch is tied to the exact version: when the library updates, redo or drop it (condition in `pnpm-workspace.yaml`).
+`patches/react-native-audio-api@1.0.2.patch` takes the library's microphone permission, live input and voice processing calls out of the iOS build, because Apple rejects an upload that references it without `NSMicrophoneUsageDescription` (ITMS-90683) and the game never records. Checking recording permission always answers "Denied", and asking for it is refused; playback behaves as before. The patch is tied to the exact version, so `package.json` pins it and Dependabot skips it: when the library updates, redo or drop it (condition in `pnpm-workspace.yaml`).
 
 ## Conventions
 
