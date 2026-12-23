@@ -357,19 +357,22 @@ describe('MatchVictory', () => {
     expect(onAccept).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['none', 'second-wind'] as const)(
-    'explains the Second Wind above the final round, pending %s',
-    async (pending) => {
+  // The button is pinned at normal text, and scrolls after the body at large.
+  it.each([
+    { fontScale: 1, order: [/^Watch an ad/, /^Final round/] },
+    { fontScale: 3.571, order: [/^Final round/, /^Watch an ad/] },
+  ])(
+    'keeps the offer in view of its button, at $fontScale',
+    async ({ fontScale, order }) => {
+      await setFontScale(fontScale)
       await renderVictory({
         winner: 1,
         result: defeat,
-        pending,
         secondWind: { onAccept: jest.fn(), noReward: false },
       })
-      // In drawn order: the offer must not end up below the fold.
-      const [first, second] = screen.getAllByText(/^(Watch an ad|Final round)/)
-      expect(first).toHaveTextContent(/^Watch an ad/)
-      expect(second).toHaveTextContent(/^Final round/)
+      const drawn = screen.getAllByText(/^(Watch an ad|Final round)/)
+      expect(drawn).toHaveLength(2)
+      drawn.forEach((line, i) => expect(line).toHaveTextContent(order[i]))
     },
   )
 

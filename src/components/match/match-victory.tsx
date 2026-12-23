@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { AppText } from '@/components/ui/text'
 import { useAnnouncement } from '@/hooks/useAnnouncement'
 import { useArmed } from '@/hooks/useArmed'
+import { useLargeText } from '@/hooks/useLargeText'
 import type { PlayerIndex } from '@/lib/duel/types'
 import { REVIVE_HP } from '@/lib/match/loop'
 
@@ -51,7 +52,7 @@ export interface MatchVictoryProps extends RoundSummaryProps {
   readonly onExit: () => void
 }
 
-/** Match over: the winner, rounds played and the final round, then what next. */
+/** Match over: the winner, any Second Wind, the final round, then what next. */
 export function MatchVictory({
   names,
   winner,
@@ -75,6 +76,19 @@ export function MatchVictory({
   useAnnouncement(`Match over. ${headline}. ${roundSpoken({ names, result })}`)
   useAnnouncement(status)
   useAnnouncement(noReward ? NO_REWARD_NOTE : null)
+
+  // The offer belongs with its button. That is pinned in view at the usual text
+  // sizes, so the offer comes first; at large text it scrolls after the body.
+  const large = useLargeText()
+  const finalRound = (
+    <View className="w-full items-center gap-4">
+      <AppText variant="label" className="text-center">
+        {`Final round · Target ${result.target} BPM`}
+      </AppText>
+      <RoundAnswers names={names} result={result} />
+      <DamageLine names={names} result={result} />
+    </View>
+  )
 
   return (
     <MatchStage
@@ -139,6 +153,7 @@ export function MatchVictory({
           </AppText>
         </View>
 
+        {large ? finalRound : null}
         {secondWind ? (
           <View className="w-full items-center gap-2 rounded-xl border border-accent px-4 py-3 dark:border-accent-dark">
             <AppText variant="heading" className="text-center">
@@ -158,14 +173,7 @@ export function MatchVictory({
             ) : null}
           </View>
         ) : null}
-
-        <View className="w-full items-center gap-4">
-          <AppText variant="label" className="text-center">
-            {`Final round · Target ${result.target} BPM`}
-          </AppText>
-          <RoundAnswers names={names} result={result} />
-          <DamageLine names={names} result={result} />
-        </View>
+        {large ? null : finalRound}
       </View>
     </MatchStage>
   )

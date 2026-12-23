@@ -85,7 +85,8 @@ export function roundSpoken(summary: RoundSummaryProps): string {
 /** Each player's answer and how far off it was; the closest one is ringed. */
 export function RoundAnswers(summary: RoundSummaryProps): React.JSX.Element {
   // At large text each row would wrap in its own place, so all of them stack.
-  const layout = useLargeText()
+  const large = useLargeText()
+  const layout = large
     ? 'items-start'
     : 'flex-row flex-wrap items-center gap-x-3'
   return (
@@ -112,7 +113,7 @@ export function RoundAnswers(summary: RoundSummaryProps): React.JSX.Element {
               {`${bpm} BPM`}
             </Text>
             <Text
-              className={`min-w-12 text-right ${MONO_BOLD} ${ink}`}
+              className={`${large ? '' : 'min-w-12 text-right'} ${MONO_BOLD} ${ink}`}
               style={TABULAR_NUMS}
             >
               {deltaDrawn(delta)}
