@@ -19,13 +19,13 @@ describe('aiAnswer', () => {
     ).toBe(160)
   })
 
-  it('uses the tighter tap band in tap mode', () => {
+  it('spans exactly target ± band in tap mode', () => {
     expect(
       aiAnswer({ target: 120, mode: 'tap', tier: 'regular', rng: fixed(0) }),
-    ).toBe(106)
+    ).toBe(96)
     expect(
       aiAnswer({ target: 120, mode: 'tap', tier: 'regular', rng: fixed(TOP) }),
-    ).toBe(134)
+    ).toBe(144)
   })
 
   it('maps mid-range rng values to whole-BPM answers', () => {
@@ -69,10 +69,10 @@ describe('aiAnswer', () => {
     ).toBe(MIN_TARGET_BPM)
   })
 
-  it('has a tighter tap band than guess band in every tier', () => {
+  it('misses by as much in tap mode as in guess mode, in every tier', () => {
     for (const tier of AI_TIERS) {
       const { tapError, guessError } = AI_TIER_PROFILES[tier]
-      expect(tapError).toBeLessThan(guessError)
+      expect(tapError).toBe(guessError)
     }
   })
 
@@ -87,10 +87,10 @@ describe('aiAnswer', () => {
   })
 
   it('defaults to Math.random', () => {
-    // pro tap: band 7, 15 slots; 0.75 * 15 = 11.25 -> slot 11 -> miss +4
+    // pro tap: band 12, 25 slots; 0.75 * 25 = 18.75 -> slot 18 -> miss +6
     const spy = jest.spyOn(Math, 'random').mockReturnValue(0.75)
     try {
-      expect(aiAnswer({ target: 100, mode: 'tap', tier: 'pro' })).toBe(104)
+      expect(aiAnswer({ target: 100, mode: 'tap', tier: 'pro' })).toBe(106)
     } finally {
       spy.mockRestore()
     }

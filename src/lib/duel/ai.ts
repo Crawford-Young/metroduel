@@ -12,7 +12,7 @@ export const AI_TIERS: readonly AiTier[] = [
 export interface AiTierProfile {
   /** Largest miss (BPM) in guess mode; every whole-BPM miss within ±this is equally likely. */
   readonly guessError: number
-  /** Largest miss (BPM) in tap mode. Tapping a shown number is easier than hearing one. */
+  /** Largest miss (BPM) in tap mode. Tapping a shown number is no easier than hearing one, so it matches guessError. */
   readonly tapError: number
   /** Shortest "thinking" pause before the AI answers (ms). */
   readonly minThinkMs: number
@@ -23,18 +23,18 @@ export interface AiTierProfile {
 export const AI_TIER_PROFILES: Readonly<Record<AiTier, AiTierProfile>> = {
   rookie: {
     guessError: 40,
-    tapError: 24,
+    tapError: 40,
     minThinkMs: 1400,
     thinkJitterMs: 1200,
   },
   regular: {
     guessError: 24,
-    tapError: 14,
+    tapError: 24,
     minThinkMs: 1100,
     thinkJitterMs: 900,
   },
-  pro: { guessError: 12, tapError: 7, minThinkMs: 800, thinkJitterMs: 700 },
-  maestro: { guessError: 5, tapError: 3, minThinkMs: 600, thinkJitterMs: 500 },
+  pro: { guessError: 12, tapError: 12, minThinkMs: 800, thinkJitterMs: 700 },
+  maestro: { guessError: 5, tapError: 5, minThinkMs: 600, thinkJitterMs: 500 },
 }
 
 export interface AiAnswerInput {
