@@ -191,7 +191,6 @@ function ToggleRow({
       </View>
       <Switch
         testID={testID}
-        accessibilityRole="switch"
         accessibilityState={{ checked: value }}
         accessibilityLabel={label}
         accessibilityHint={hint}

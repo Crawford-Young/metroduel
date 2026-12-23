@@ -80,6 +80,9 @@ test("Guess: P2 never sees P1's guess", async ({ page }) => {
   await lookAway(page, 'P1')
   await dialGuess(page, { from: FIRST_GUESS, to: 143 })
   await expect(picked(143)).toBeVisible()
+  await expect(
+    page.getByRole('slider', { name: 'Your guess' }),
+  ).toHaveAttribute('aria-valuetext', '143 BPM')
   await button(page, 'Submit').click()
 
   await lookAway(page, 'P2')

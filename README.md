@@ -99,7 +99,7 @@ src/
 ## Testing
 
 - **Unit and screen tests:** `pnpm test` (Jest + React Native Testing Library). Screen components get their native hooks and singletons as props, so their tests load no native module.
-- **Whole matches in a browser:** Playwright specs in `e2e/` play the exported web build from the menu to the end screen: solo in both game modes, hot-seat, leaving early, and stats and settings after a reload. Any error the app logs or throws fails the test.
+- **Whole matches in a browser:** Playwright specs in `e2e/` play the exported web build from the menu to the end screen: solo in both game modes, hot-seat, leaving early, and stats and settings after a reload. An error the app logs or throws while a test plays fails it.
 
   ```sh
   pnpm exec playwright install chromium   # once, and after a Playwright update

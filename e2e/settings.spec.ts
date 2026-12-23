@@ -5,6 +5,8 @@ test('settings outlive a reload', async ({ page }) => {
   const sound = page.getByLabel('Sound', { exact: true })
   const haptics = page.getByLabel('Haptics', { exact: true })
   await expect(sound).toBeChecked()
+  // One stop per setting for the keyboard and for a screen reader.
+  await expect(page.getByRole('switch')).toHaveCount(2)
   await sound.click()
   await expect(sound).not.toBeChecked()
   await page.reload()

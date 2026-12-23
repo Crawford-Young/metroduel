@@ -52,7 +52,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Export the web build
         run: pnpm build:web
-      # Before the tests, so a build that fails them can still be downloaded and tried.
+      # Before the tests, so a build that fails them can still be downloaded and tried. Hidden folders are left
+      # out: images from packages sit in one, in paths too long to unzip on Windows. No screen uses any.
       - uses: actions/upload-artifact@v7
         with:
           name: web-preview

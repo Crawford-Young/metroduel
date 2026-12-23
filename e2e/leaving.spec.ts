@@ -29,5 +29,8 @@ test('Exit asks first: Stay keeps the match, Leave drops it unrecorded', async (
   await page.getByTestId('menu-stats').click()
   await expect(page.getByText('No matches yet')).toBeVisible()
   await page.reload()
+  // Back and in again: the page as exported says this too, before the app has read what it saved.
+  await page.getByTestId('page-back').click()
+  await page.getByTestId('menu-stats').click()
   await expect(page.getByText('No matches yet')).toBeVisible()
 })
