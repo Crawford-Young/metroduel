@@ -173,7 +173,7 @@ function PlayerCard({
       className={`${large ? 'w-full' : 'flex-1'} gap-1.5 rounded-xl border-2 px-3 py-2 ${ring}`}
     >
       {active ? <BorderTag label="Turn" /> : null}
-      <View className="flex-row items-baseline justify-between gap-2">
+      <View className="flex-row flex-wrap items-baseline justify-between gap-2">
         <AppText variant="heading" className="shrink">
           {name}
         </AppText>

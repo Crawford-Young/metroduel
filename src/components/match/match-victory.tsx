@@ -139,17 +139,11 @@ export function MatchVictory({
           </AppText>
         </View>
 
-        <View className="w-full items-center gap-4">
-          <AppText variant="label" className="text-center">
-            {`Final round · Target ${result.target} BPM`}
-          </AppText>
-          <RoundAnswers names={names} result={result} />
-          <DamageLine names={names} result={result} />
-        </View>
-
         {secondWind ? (
           <View className="w-full items-center gap-2 rounded-xl border border-accent px-4 py-3 dark:border-accent-dark">
-            <AppText variant="heading">Second Wind</AppText>
+            <AppText variant="heading" className="text-center">
+              Second Wind
+            </AppText>
             <AppText variant="body" className="text-center">
               {`Watch an ad to come back with ${REVIVE_HP} HP.`}
             </AppText>
@@ -164,6 +158,14 @@ export function MatchVictory({
             ) : null}
           </View>
         ) : null}
+
+        <View className="w-full items-center gap-4">
+          <AppText variant="label" className="text-center">
+            {`Final round · Target ${result.target} BPM`}
+          </AppText>
+          <RoundAnswers names={names} result={result} />
+          <DamageLine names={names} result={result} />
+        </View>
       </View>
     </MatchStage>
   )

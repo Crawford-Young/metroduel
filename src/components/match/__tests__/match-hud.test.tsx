@@ -314,6 +314,14 @@ describe('MatchHud at large text', () => {
     expect(topRow().flexWrap).toBe('wrap')
   })
 
+  it('lets the multiplier drop below a name that needs the whole row', async () => {
+    await renderAt(LARGEST_IOS_SCALE)
+
+    const row = screen.getByText('Maestro AI').parent
+    if (!row) throw new Error('the name has no row')
+    expect(styleOf(row).flexWrap).toBe('wrap')
+  })
+
   it.each([1, LARGEST_IOS_SCALE])(
     'never cuts a name short, at %f',
     async (fontScale) => {

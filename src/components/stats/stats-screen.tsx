@@ -50,7 +50,11 @@ export function StatsScreen({
       <View className="w-full max-w-[480px] gap-8 self-center px-6 py-6">
         {fresh ? (
           <View className={`items-center gap-2 py-6 ${CARD}`}>
-            <AppText variant="heading" accessibilityRole="header">
+            <AppText
+              variant="heading"
+              accessibilityRole="header"
+              className="text-center"
+            >
               No matches yet
             </AppText>
             <AppText variant="muted" className="text-center">
