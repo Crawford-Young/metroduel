@@ -81,7 +81,8 @@ function readStrings(binary, section, run) {
 }
 
 function inspect(binary, run) {
-  const symbols = new Set(run('nm', ['-u', '-j', binary]).match(/\S+/g))
+  // One name per line. Lines with spaces are nm's headings for each architecture.
+  const symbols = new Set(run('nm', ['-u', '-j', binary]).match(/^\S+$/gm))
   const selectors = readStrings(binary, '__objc_methname', run)
   const text = readStrings(binary, '__cstring', run)
   const references = [
@@ -104,39 +105,45 @@ function checkApp(app, { run = runTool, log = console.log } = {}) {
   }
   const mainBinary = path.basename(app, '.app')
   let clean = true
-  let mainWasRead = false
+  let mainHasSelectors = false
 
   for (const binary of findBinaries(app)) {
     const name = path.relative(app, binary).replaceAll(path.sep, '/')
     const { references, symbols, selectors } = inspect(binary, run)
-    if (name === mainBinary) mainWasRead = symbols > 0 && selectors > 0
+    // Every binary uses something from the system, and every iOS app has methods.
+    // None means the tools' output was misread. (A C framework has no methods.)
+    if (symbols === 0) {
+      throw new Error(`no symbols read from ${name}, so the check is void`)
+    }
+    if (name === mainBinary) mainHasSelectors = selectors > 0
     if (references.length > 0) clean = false
     const verdict = references.length > 0 ? 'FOUND' : 'ok   '
     log(`${verdict} ${name} (read ${symbols} symbols, ${selectors} selectors)`)
     for (const [api, why] of references) log(`        ${api}: ${why}`)
   }
 
-  // Every iOS app has both. None means the tools' output was misread.
-  if (!mainWasRead) {
+  if (!mainHasSelectors) {
     throw new Error(
-      `no symbols or no selectors read from ${mainBinary}, so the check is void`,
+      `no selectors read from ${mainBinary}, so the check is void`,
     )
   }
   return clean
 }
 
-module.exports = { checkApp }
-
-if (require.main === module) {
+/** Runs the check and turns its outcome into the exit code. */
+function main(app, options) {
   try {
-    if (!checkApp(process.argv[2])) {
-      console.error(
-        'Microphone APIs are referenced: without NSMicrophoneUsageDescription Apple would reject this build (ITMS-90683).',
-      )
-      process.exitCode = 1
-    }
+    if (checkApp(app, options)) return 0
+    console.error(
+      'Microphone APIs are referenced: without NSMicrophoneUsageDescription Apple would reject this build (ITMS-90683).',
+    )
+    return 1
   } catch (error) {
     console.error(error.message)
-    process.exitCode = 2
+    return 2
   }
 }
+
+module.exports = { checkApp, main, runTool }
+
+if (require.main === module) process.exitCode = main(process.argv[2])

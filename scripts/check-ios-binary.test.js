@@ -1,10 +1,10 @@
-/* global Buffer, __dirname, afterEach, beforeEach, describe, expect, it */
+/* global Buffer, __dirname, afterEach, beforeEach, describe, expect, it, jest */
 const { spawnSync } = require('child_process')
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
 
-const { checkApp } = require('./check-ios-binary')
+const { checkApp, main, runTool } = require('./check-ios-binary')
 
 const MACHO_64 = Buffer.from('cffaedfe', 'hex')
 const MACHO_FAT = Buffer.from('cafebabe', 'hex')
@@ -37,8 +37,15 @@ function addBinary(name, content = {}, magic = MACHO_64) {
 function fakeTool(tool, args) {
   const file = args.at(-1)
   const { symbols, selectors, text } = contents.get(file)
-  if (tool === 'nm') return symbols.map((symbol) => `${symbol}\n`).join('')
+  if (tool === 'nm') {
+    // Undefined symbols only, names only.
+    expect(args).toEqual(['-u', '-j', file])
+    const names = symbols.map((symbol) => `${symbol}\n`).join('')
+    return `\n${file} (for architecture arm64):\n${names}`
+  }
   const section = args.at(-2)
+  // Without -v, otool prints the bytes and not the strings.
+  expect(args).toEqual(['-v', '-s', '__TEXT', section, file])
   const strings = { __objc_methname: selectors, __cstring: text }[section]
   const rows = strings.map((s, i) => `${String(i).padStart(16, '0')}  ${s}\n`)
   return `${file}:\nContents of (__TEXT,${section}) section\n${rows.join('')}`
@@ -80,6 +87,41 @@ describe('check-ios-binary', () => {
     expect(clean).toBe(false)
   })
 
+  it.each([
+    '_OBJC_CLASS_$_AVAudioApplication',
+    '_OBJC_CLASS_$_AVAudioRecorder',
+    '_OBJC_CLASS_$_AVAudioSinkNode',
+    '_OBJC_CLASS_$_AVCaptureAudioDataOutput',
+    '_AudioQueueNewInput',
+    '_AudioQueueNewInputWithDispatchQueue',
+  ])('knows the symbol %s', (symbol) => {
+    addBinary('metroduel', { symbols: [symbol] })
+
+    expect(check().clean).toBe(false)
+  })
+
+  it.each([
+    'requestRecordPermission:',
+    'requestRecordPermissionWithCompletionHandler:',
+    'recordPermission',
+    'inputNode',
+    'setVoiceProcessingEnabled:error:',
+  ])('knows the selector %s', (selector) => {
+    addBinary('metroduel', { selectors: [selector] })
+
+    expect(check().clean).toBe(false)
+  })
+
+  it.each(['cffaedfe', 'cefaedfe', 'cafebabe', 'cafebabf'])(
+    'reads binaries that start with %s',
+    (magic) => {
+      const content = { selectors: ['inputNode'] }
+      addBinary('Frameworks/A.framework/A', content, Buffer.from(magic, 'hex'))
+
+      expect(check().clean).toBe(false)
+    },
+  )
+
   it('fails on a reference in an embedded framework and says which API and why', () => {
     addBinary('Frameworks/Ads.framework/Ads', { selectors: ['inputNode'] })
 
@@ -115,6 +157,18 @@ describe('check-ios-binary', () => {
     },
   )
 
+  it('refuses an app with a framework it can read nothing from', () => {
+    addBinary('Frameworks/A.framework/A', { symbols: [], selectors: [] })
+
+    expect(check).toThrow('no symbols read from Frameworks/A.framework/A')
+  })
+
+  it('accepts a framework without Objective-C methods', () => {
+    addBinary('Frameworks/A.framework/A', { selectors: [] })
+
+    expect(check().clean).toBe(true)
+  })
+
   it('refuses an app without its own binary', () => {
     addBinary('Frameworks/React.framework/React')
     fs.rmSync(path.join(app, 'metroduel'))
@@ -128,6 +182,27 @@ describe('check-ios-binary', () => {
     ['a missing app', () => path.join(root, 'nope.app')],
   ])('refuses %s', (_case, target) => {
     expect(() => checkApp(target())).toThrow('usage')
+  })
+
+  it.each([
+    ['0 when nothing is found', {}, 0],
+    ['1 when something is found', { selectors: ['inputNode'] }, 1],
+    ['2 when the check is void', { symbols: [] }, 2],
+  ])('exits %s', (_outcome, content, code) => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    addBinary('metroduel', content)
+
+    expect(main(app, { run: fakeTool, log: () => {} })).toBe(code)
+    expect(error).toHaveBeenCalledTimes(code === 0 ? 0 : 1)
+    error.mockRestore()
+  })
+
+  it('returns what a tool prints, and throws when it fails or is missing', () => {
+    const node = (code) => runTool(process.execPath, ['-e', code])
+
+    expect(node('console.log("out")')).toBe('out\n')
+    expect(() => node('console.error("why"); process.exit(3)')).toThrow('why')
+    expect(() => runTool('no-such-tool', [])).toThrow('no-such-tool')
   })
 
   it('exits 2 from the command line when it cannot run', () => {
