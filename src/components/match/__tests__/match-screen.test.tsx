@@ -33,7 +33,7 @@ const OFF_80 = 500 // 120 BPM
 const OFF_160 = 300 // 200 BPM: a full health bar at x1
 
 function fakePlayback(): TempoPlayback & { play: jest.Mock } {
-  return { play: jest.fn() }
+  return { play: jest.fn(async () => true) }
 }
 
 interface FakeAds extends MatchAds {
@@ -57,14 +57,12 @@ function arm(): Promise<void> {
   return act(() => jest.advanceTimersByTime(ARMING_DELAY_MS))
 }
 
-let clock = 0
-/** Four taps `intervalMs` apart; the system clock only moves forward. */
+/** Four taps `intervalMs` apart. */
 async function tapFour(intervalMs: number): Promise<void> {
   await arm()
   const tap = screen.getByRole('button', { name: 'Tap' })
-  clock += 10_000
   for (let i = 0; i < 4; i++) {
-    jest.setSystemTime(clock + i * intervalMs)
+    if (i > 0) await act(() => jest.advanceTimersByTime(intervalMs))
     await fireEvent(tap, 'pressIn')
   }
 }
@@ -326,13 +324,13 @@ describe('MatchScreen — leaving mid-match', () => {
     expect(ads.showPostMatchInterstitial).not.toHaveBeenCalled()
   })
 
-  it('keeps the taps so far when the player stays', async () => {
+  it('drops the taps so far when the player stays', async () => {
     await renderScreen()
     await press('Start match')
     await tapOnce()
     await press('Exit')
     await press('Stay')
-    expect(screen.getByLabelText('1 of 4 taps')).toBeOnTheScreen()
+    expect(screen.getByLabelText('0 of 4 taps')).toBeOnTheScreen()
   })
 
   it('keeps Exit out of the stage, away from the pad', async () => {

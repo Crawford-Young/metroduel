@@ -15,9 +15,8 @@ export function withSoundGate(
     const { play: playAlways } = usePlayback()
     const soundOn = useSoundOn()
     const play = useCallback(
-      (bpm: number, beats: number) => {
-        if (soundOn) playAlways(bpm, beats)
-      },
+      (bpm: number, beats: number) =>
+        soundOn ? playAlways(bpm, beats) : Promise.resolve(false),
       [playAlways, soundOn],
     )
     return useMemo(() => ({ play }), [play])

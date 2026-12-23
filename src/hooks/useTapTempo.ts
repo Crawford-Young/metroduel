@@ -23,7 +23,8 @@ export function useTapTempo({
   const timestampsRef = useRef<number[]>([])
 
   const tap = useCallback(() => {
-    timestampsRef.current.push(Date.now())
+    // Divergence: Date.now() jumps when the phone corrects its clock mid-turn.
+    timestampsRef.current.push(performance.now())
     const count = timestampsRef.current.length
     setTapCount(count)
     if (count >= requiredTaps) {

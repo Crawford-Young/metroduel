@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 
 import { ArmedButton } from '@/components/match/armed-button'
@@ -7,6 +7,7 @@ import { BpmPicker } from '@/components/match/bpm-picker'
 import { MatchStage } from '@/components/match/match-stage'
 import { TapPad } from '@/components/match/tap-pad'
 import { AppText } from '@/components/ui/text'
+import { useAppLeave } from '@/hooks/useAppLeave'
 import {
   useTapTempo,
   type TapTempo,
@@ -19,6 +20,7 @@ import type { DuelMode } from '@/lib/duel/types'
 // Same rules as the web DuelTurn.
 const PLAYBACK_BEATS = 8
 const MAX_REPLAYS = 1
+const MS_PER_MINUTE = 60_000
 
 export interface HumanTurnProps {
   readonly player: string
@@ -27,6 +29,8 @@ export interface HumanTurnProps {
   /** Hot-seat: hide the round behind a look-away screen until Ready. */
   readonly handoff: boolean
   readonly onSubmit: (answer: number) => void
+  /** The Exit question is open. */
+  readonly askingToLeave?: boolean
   readonly useTapTempoImpl?: (opts: UseTapTempoOptions) => TapTempo
   /**
    * The playback hook, passed in by the route (useTempoPlayback). Required so
@@ -44,6 +48,7 @@ export function HumanTurn({
   target,
   handoff,
   onSubmit,
+  askingToLeave = false,
   useTapTempoImpl = useTapTempo,
   useTempoPlaybackImpl,
   useTapHapticImpl,
@@ -51,6 +56,7 @@ export function HumanTurn({
   const [revealed, setRevealed] = useState(!handoff)
   const [guess, setGuess] = useState(DEFAULT_GUESS)
   const [playsLeft, setPlaysLeft] = useState(MAX_REPLAYS + 1)
+  const [playing, setPlaying] = useState(false)
 
   const tapTempo = useTapTempoImpl({
     requiredTaps: BEATS,
@@ -58,6 +64,30 @@ export function HumanTurn({
   })
   const playback = useTempoPlaybackImpl()
   const vibrate = useTapHapticImpl()
+
+  // Time spent away or on the Exit question is not tempo: the taps start over.
+  // On its close too, as the pad still works under the question.
+  const { reset: dropTaps } = tapTempo
+  useAppLeave(dropTaps)
+  useEffect(() => dropTaps(), [askingToLeave, dropTaps])
+
+  // A timer, not the audio, ends a listen, so Listen always comes back.
+  // playsLeft restarts it once the beats really start.
+  useEffect(() => {
+    if (!playing) return
+    const timer = setTimeout(
+      () => setPlaying(false),
+      (PLAYBACK_BEATS * MS_PER_MINUTE) / target,
+    )
+    return () => clearTimeout(timer)
+  }, [playing, playsLeft, target])
+
+  const listen = async (): Promise<void> => {
+    setPlaying(true)
+    // A listen that made no sound isn't spent.
+    if (await playback.play(target, PLAYBACK_BEATS)) setPlaysLeft((n) => n - 1)
+    else setPlaying(false)
+  }
 
   if (!revealed) {
     return (
@@ -128,11 +158,9 @@ export function HumanTurn({
           label={
             playsLeft <= MAX_REPLAYS ? `Listen (${playsLeft} left)` : 'Listen'
           }
-          disabled={playsLeft <= 0}
-          onPress={() => {
-            playback.play(target, PLAYBACK_BEATS)
-            setPlaysLeft((n) => n - 1)
-          }}
+          disabled={playing || playsLeft <= 0}
+          dimmed={playsLeft <= 0}
+          onPress={() => void listen()}
         />
         <BpmPicker value={guess} onChange={setGuess} />
         <ArmedButton label="Submit" onPress={() => onSubmit(guess)} />

@@ -82,10 +82,53 @@ describe('useTempoPlayback', () => {
     expect(mockCtx.resume).toHaveBeenCalled()
   })
 
+  // MetroDuel addition: after an iOS interruption the state can be stale.
+  it('resumes a context that says it is running', async () => {
+    const { result } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(120, 4))
+    expect(mockCtx.resume).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports whether it played, and leaves no clicks behind if refused', async () => {
+    mockCtx.resume.mockRejectedValueOnce(new Error('driver failed'))
+    const { result } = await renderHook(() => useTempoPlayback())
+    let played: boolean | undefined
+    await act(async () => {
+      played = await result.current.play(120, 4)
+    })
+    expect(played).toBe(false)
+    expect(mockCtx.createOscillator).not.toHaveBeenCalled()
+
+    await act(async () => {
+      played = await result.current.play(120, 4)
+    })
+    expect(played).toBe(true)
+    expect(mockCtx.createOscillator).toHaveBeenCalledTimes(4)
+  })
+
+  it('schedules nothing when it unmounts while resuming', async () => {
+    let finishResume: () => void = () => undefined
+    mockCtx.resume.mockReturnValueOnce(
+      new Promise<undefined>((resolve) => {
+        finishResume = () => resolve(undefined)
+      }),
+    )
+    const { result, unmount } = await renderHook(() => useTempoPlayback())
+    let playing: Promise<boolean> | undefined
+    await act(async () => {
+      playing = result.current.play(120, 4)
+    })
+    await act(() => unmount())
+    finishResume()
+    await expect(playing).resolves.toBe(false)
+    expect(mockCtx.createOscillator).not.toHaveBeenCalled()
+  })
+
   it('reuses the AudioContext across plays', async () => {
     const { result } = await renderHook(() => useTempoPlayback())
     await act(() => result.current.play(120, 4))
     const calls = jest.mocked(AudioContext).mock.calls.length
+    mockCurrentTime = 2
     await act(() => result.current.play(100, 4))
     expect(jest.mocked(AudioContext).mock.calls.length).toBe(calls)
   })
@@ -256,7 +299,9 @@ describe('useTempoPlayback', () => {
   it('plays from a layout effect, before its own mount effect has run', async () => {
     await renderHook(() => {
       const { play } = useTempoPlayback()
-      useLayoutEffect(() => play(120, 4), [play])
+      useLayoutEffect(() => {
+        void play(120, 4)
+      }, [play])
     })
     expect(mockCtx.createOscillator).toHaveBeenCalledTimes(4)
   })
@@ -306,6 +351,97 @@ describe('useTempoPlayback', () => {
     expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
   })
 
+  // Stopping the engine (a call, Siri) stops the context's clock too, and the
+  // clicks still queued would sound as soon as it resumed.
+  describe('when the last clicks have not all sounded', () => {
+    async function playCutShort() {
+      const hook = await renderHook(() => useTempoPlayback())
+      await act(() => hook.result.current.play(120, 8))
+      mockCurrentTime = 1
+      const stopped = mockCtx
+      mockCtx = makeMockCtx()
+      return { ...hook, stopped }
+    }
+
+    it('closes that context and plays on a fresh one', async () => {
+      const { result, stopped } = await playCutShort()
+      stopped.close.mockRejectedValueOnce(new Error('native close failed'))
+      let played: boolean | undefined
+      await act(async () => {
+        played = await result.current.play(120, 8)
+      })
+      expect(played).toBe(true)
+      expect(stopped.close).toHaveBeenCalledTimes(1)
+      expect(stopped.resume).toHaveBeenCalledTimes(1)
+      expect(stopped.createOscillator).toHaveBeenCalledTimes(8)
+      expect(mockCtx.createOscillator).toHaveBeenCalledTimes(8)
+      expect(AudioManager.setSystemOptions).toHaveBeenCalledTimes(1)
+      expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+    })
+
+    it('counts a last click cut off part-way', async () => {
+      const { result } = await playCutShort()
+      mockCurrentTime = 3.52
+      await act(() => result.current.play(120, 8))
+      expect(AudioContext).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the fresh context when its first play is refused', async () => {
+      const { result } = await playCutShort()
+      mockCtx.resume.mockRejectedValueOnce(new Error('driver failed'))
+      await act(() => result.current.play(120, 8))
+      await act(() => result.current.play(120, 8))
+      expect(AudioContext).toHaveBeenCalledTimes(2)
+      expect(mockCtx.createOscillator).toHaveBeenCalledTimes(8)
+    })
+
+    it('releases the session on unmount only once both contexts have closed', async () => {
+      const { result, unmount, stopped } = await playCutShort()
+      let finishClose: () => void = () => undefined
+      stopped.close.mockReturnValueOnce(
+        new Promise<undefined>((resolve) => {
+          finishClose = () => resolve(undefined)
+        }),
+      )
+      await act(() => result.current.play(120, 8))
+      await act(() => unmount())
+      expect(mockCtx.close).toHaveBeenCalledTimes(1)
+      expect(AudioManager.setAudioSessionActivity).not.toHaveBeenCalled()
+
+      await act(async () => finishClose())
+      expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+    })
+
+    it('releases the session once if no fresh context opens', async () => {
+      const { result, unmount, stopped } = await playCutShort()
+      jest.mocked(AudioContext).mockImplementationOnce(function () {
+        throw new Error('engine unavailable')
+      })
+      let played: boolean | undefined
+      await act(async () => {
+        played = await result.current.play(120, 8)
+      })
+      expect(played).toBe(false)
+      expect(stopped.close).toHaveBeenCalledTimes(1)
+      await act(() => unmount())
+      expect(AudioManager.setAudioSessionActivity).toHaveBeenCalledTimes(1)
+    })
+
+    // Listen comes back 8 beats after its start; 200 BPM is the tightest.
+    it.each([60, 120, 200])(
+      'keeps the context for a replay straight after a full listen at %i BPM',
+      async (bpm) => {
+        mockCurrentTime = 5
+        const { result } = await renderHook(() => useTempoPlayback())
+        await act(() => result.current.play(bpm, 8))
+        mockCurrentTime = 5 + 8 * (60 / bpm)
+        await act(() => result.current.play(bpm, 8))
+        expect(AudioContext).toHaveBeenCalledTimes(1)
+        expect(mockCtx.close).not.toHaveBeenCalled()
+      },
+    )
+  })
+
   // #49: completing a deactivation pauses the shared engine, so a context
   // started while one is pending would go mute.
   describe('while the previous screen is still deactivating the session', () => {
@@ -330,7 +466,7 @@ describe('useTempoPlayback', () => {
 
     it('waits, then schedules every beat from one clock read', async () => {
       const { result } = await renderHook(() => useTempoPlayback())
-      await act(() => result.current.play(120, 3))
+      await act(async () => void result.current.play(120, 3))
       // Scheduling alone starts the native driver, so neither may happen yet.
       expect(mockCtx.resume).not.toHaveBeenCalled()
       expect(mockCtx.createOscillator).not.toHaveBeenCalled()
@@ -348,14 +484,14 @@ describe('useTempoPlayback', () => {
 
     it('still plays when the deactivation fails', async () => {
       const { result } = await renderHook(() => useTempoPlayback())
-      await act(() => result.current.play(120, 3))
+      await act(async () => void result.current.play(120, 3))
       await act(async () => failDeactivation(new Error('session busy')))
       expect(mockCtx.createOscillator).toHaveBeenCalledTimes(3)
     })
 
     it('drops a waiting play when its screen unmounts first', async () => {
       const { result, unmount } = await renderHook(() => useTempoPlayback())
-      await act(() => result.current.play(120, 3))
+      await act(async () => void result.current.play(120, 3))
       await act(() => unmount())
       await act(async () => finishDeactivation())
       expect(mockCtx.close).toHaveBeenCalledTimes(1)

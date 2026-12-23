@@ -1,3 +1,5 @@
+import { AppState, type AppStateStatus } from 'react-native'
+
 import type { AdConfig } from './config'
 import {
   loadAdsSdk,
@@ -12,7 +14,8 @@ export const AD_LOAD_TIMEOUT_MS = 8000
 /**
  * Give up on a shown ad that never reports closing, so a stuck ad can't strand
  * the player: it counts as not shown and is destroyed. A reward already earned
- * is kept, since the player may just have left the end card open.
+ * is kept, since the player may just have left the end card open. Only time in
+ * the app counts, afresh on each return: an ad left for a while isn't stuck.
  */
 export const AD_MAX_SHOW_MS = 120_000
 
@@ -38,7 +41,7 @@ export interface AdsController {
    * deep-linked screen's effects run before the root layout's).
    */
   readonly currentConsent: () => Promise<ConsentSnapshot>
-  /** The settings consent row. */
+  /** The settings consent row. Overlapping calls share one form. */
   readonly openPrivacyOptions: () => Promise<ConsentSnapshot>
   /** Post-victory interstitial. Resolves true if one was shown. */
   readonly showInterstitial: () => Promise<boolean>
@@ -72,13 +75,20 @@ function play(
       resolve({ shown, earned })
     }
     const timer = setTimeout(finish, timeoutMs)
+    const limitShow = (state: AppStateStatus): void => {
+      clearTimeout(showTimer)
+      if (state === 'inactive' || state === 'background') return
+      showTimer = setTimeout(() => {
+        shown = false
+        finish()
+      }, maxShowMs)
+    }
     unsubscribers.push(
       ad.on('loaded', () => {
         clearTimeout(timer)
-        showTimer = setTimeout(() => {
-          shown = false
-          finish()
-        }, maxShowMs)
+        const appState = AppState.addEventListener('change', limitShow)
+        unsubscribers.push(() => appState.remove())
+        limitShow(AppState.currentState)
         shown = true
         ad.show().catch(() => {
           shown = false
@@ -127,6 +137,7 @@ export function createAdsController(
   let initializing: Promise<void> | null = null
   let gathered = false
   let starting: Promise<ConsentSnapshot> | null = null
+  let openingPrivacy: Promise<ConsentSnapshot> | null = null
   let markLaunched: () => void
   const launched = new Promise<void>((resolve) => {
     markLaunched = resolve
@@ -204,6 +215,15 @@ export function createAdsController(
     return starting
   }
 
+  const openPrivacyOptions = (): Promise<ConsentSnapshot> => {
+    openingPrivacy ??= settle((live) => live.showPrivacyOptions()).finally(
+      () => {
+        openingPrivacy = null
+      },
+    )
+    return openingPrivacy
+  }
+
   const currentConsent = async (): Promise<ConsentSnapshot> => {
     await launched
     return starting ?? snapshot()
@@ -228,7 +248,7 @@ export function createAdsController(
     canShowAds,
     start,
     currentConsent,
-    openPrivacyOptions: () => settle((live) => live.showPrivacyOptions()),
+    openPrivacyOptions,
     showInterstitial: async () =>
       (
         await showFullScreen((live) =>

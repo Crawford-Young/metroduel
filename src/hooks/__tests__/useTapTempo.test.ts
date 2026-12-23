@@ -13,7 +13,6 @@ describe('useTapTempo', () => {
     )
     expect(result.current.tapCount).toBe(0)
     await act(() => {
-      jest.setSystemTime(0)
       result.current.tap()
     })
     expect(result.current.tapCount).toBe(1)
@@ -25,13 +24,12 @@ describe('useTapTempo', () => {
       useTapTempo({ requiredTaps: 4, onComplete }),
     )
     await act(() => {
-      jest.setSystemTime(0)
       result.current.tap()
-      jest.setSystemTime(500)
+      jest.advanceTimersByTime(500)
       result.current.tap()
-      jest.setSystemTime(1000)
+      jest.advanceTimersByTime(500)
       result.current.tap()
-      jest.setSystemTime(1500)
+      jest.advanceTimersByTime(500)
       result.current.tap()
     })
     expect(onComplete).toHaveBeenCalledTimes(1)
@@ -44,7 +42,6 @@ describe('useTapTempo', () => {
       useTapTempo({ requiredTaps: 1, onComplete }),
     )
     await act(() => {
-      jest.setSystemTime(0)
       result.current.tap()
     })
     expect(onComplete).not.toHaveBeenCalled()
@@ -56,7 +53,6 @@ describe('useTapTempo', () => {
       useTapTempo({ requiredTaps: 4, onComplete: jest.fn() }),
     )
     await act(() => {
-      jest.setSystemTime(0)
       result.current.tap()
     })
     await act(() => result.current.reset())

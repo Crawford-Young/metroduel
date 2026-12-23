@@ -14,7 +14,11 @@ import {
 } from '@/lib/meta/stats'
 import { isObject, parseMatchRecord, parseStats } from '@/lib/meta/validate'
 
-/** Bump when the persisted shape changes, and add a migrate step for the old version. */
+/**
+ * Bump only when a saved field changes its meaning, and convert it in
+ * `migrate`. An added or dropped field needs no bump: mergePersisted reads
+ * every save field by field, whatever its version.
+ */
 export const META_SCHEMA_VERSION = 1
 export const META_STORE_KEY = 'meta'
 
@@ -78,9 +82,9 @@ function parseSettings(value: unknown, fallback: MetaSettings): MetaSettings {
  * blob can't make a later read or write throw.
  *
  * A saved pending match is counted here: the app was closed before a Second
- * Wind changed it. The fold isn't written back, but it can't count twice: the
- * blob keeps the match apart from its stats until the next write, which stores
- * the counted stats and drops the pending match together.
+ * Wind changed it. It can't count twice: the blob keeps the match apart from
+ * its stats until the next write, which stores the counted stats and drops the
+ * pending match together.
  */
 export function mergePersisted(
   persisted: unknown,
@@ -123,6 +127,8 @@ export function createMetaStore(storage: StateStorage): MetaStore {
           pendingMatch
             ? { stats, settings, pendingMatch }
             : { stats, settings },
+        // Without this, zustand drops a save from any other version.
+        migrate: (saved) => saved as PersistedMeta,
         merge: mergePersisted,
       },
     ),
