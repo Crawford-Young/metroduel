@@ -9,6 +9,7 @@ What the App Store listing needs before MetroDuel can be sent for review. How to
 - [ ] Name under the icon. `name` in `app.json` is `metroduel`, so the Home Screen shows it in lower case.
 - [ ] Bundle identifier in `app.json`. It can't change after the first upload.
 - [ ] Export compliance. The app has no encryption code of its own. The first `eas build` asks about this and saves the answer in `app.json`.
+- [ ] Microphone. The app never records and has no `NSMicrophoneUsageDescription`, so its build must not reference the microphone APIs. A patch takes those calls out and the `iOS build` workflow checks for them, but Apple's own scan runs only on a real upload: read the email after the first one (ITMS-90683 is the rejection).
 
 ## Listing
 

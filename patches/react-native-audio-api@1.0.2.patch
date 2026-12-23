@@ -1,0 +1,367 @@
+diff --git a/ios/audioapi/ios/system/AudioEngine.h b/ios/audioapi/ios/system/AudioEngine.h
+index c004d11c9e63201254cd8fa91f25b59f8fe7ddca..bded980964a35dfe89d9e56ac6c4f012cdffc75c 100644
+--- a/ios/audioapi/ios/system/AudioEngine.h
++++ b/ios/audioapi/ios/system/AudioEngine.h
+@@ -32,7 +32,7 @@ typedef void (^OnOutputRecoveryFailedBlock)(void);
+ @property (nonatomic, strong) AVAudioEngine *audioEngine;
+ @property (nonatomic, strong) NSMutableDictionary *sourceNodes;
+ @property (nonatomic, strong) NSMutableDictionary *sourceFormats;
+-@property (nonatomic, strong) AVAudioSinkNode *inputNode;
++@property (nonatomic, strong) AVAudioSinkNode *sinkNode;
+ @property (nonatomic, weak) AudioSessionManager *sessionManager;
+ @property (nonatomic, assign) BOOL graphNeedsRebuild;
+ @property (nonatomic, assign) BOOL sessionDeactivationInvalidatedGraph;
+diff --git a/ios/audioapi/ios/system/AudioEngine.mm b/ios/audioapi/ios/system/AudioEngine.mm
+index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a74d578f20 100644
+--- a/ios/audioapi/ios/system/AudioEngine.mm
++++ b/ios/audioapi/ios/system/AudioEngine.mm
+@@ -121,7 +121,7 @@ static AudioEngine *_sharedInstance = nil;
+   self.audioEngine = nil;
+   self.sourceNodes = [[NSMutableDictionary alloc] init];
+   self.sourceFormats = [[NSMutableDictionary alloc] init];
+-  self.inputNode = nil;
++  self.sinkNode = nil;
+   self.graphNeedsRebuild = hadGraph;
+   _voiceProcessingApplied = NO;
+ 
+@@ -140,7 +140,7 @@ static AudioEngine *_sharedInstance = nil;
+   if (self = [super init]) {
+     self.state = AudioEngineState::AudioEngineStateIdle;
+     self.audioEngine = nil;
+-    self.inputNode = nil;
++    self.sinkNode = nil;
+     self.graphNeedsRebuild = false;
+     self.sessionDeactivationInvalidatedGraph = false;
+ 
+@@ -168,7 +168,7 @@ static AudioEngine *_sharedInstance = nil;
+   self.sourceNodes = nil;
+   self.sourceFormats = nil;
+   self.inputRegistration = nil;
+-  self.inputNode = nil;
++  self.sinkNode = nil;
+   self.graphNeedsRebuild = false;
+   self.sessionDeactivationInvalidatedGraph = false;
+ 
+@@ -224,23 +224,8 @@ static AudioEngine *_sharedInstance = nil;
+ /// @brief The input node's current output format, or nil when unusable. Lock held.
+ - (AVAudioFormat *)liveInputFormat
+ {
+-  if (self.audioEngine == nil || self.inputRegistration.suspended) {
+-    return nil;
+-  }
+-
+-  AVAudioInputNode *engineInputNode = self.audioEngine.inputNode;
+-
+-  if (engineInputNode == nil) {
+-    return nil;
+-  }
+-
+-  AVAudioFormat *inputFormat = [engineInputNode outputFormatForBus:0];
+-
+-  if (inputFormat == nil || inputFormat.sampleRate <= 0 || inputFormat.channelCount == 0) {
+-    return nil;
+-  }
+-
+-  return inputFormat;
++  // MetroDuel patch: recording is left out, so there is never a live input.
++  return nil;
+ }
+ 
+ - (AVAudioFormat *)currentInputConnectionFormat
+@@ -256,42 +241,8 @@ static AudioEngine *_sharedInstance = nil;
+ 
+ - (BOOL)materializeInputNodeIfNeeded
+ {
+-  if (![self hasActiveInput]) {
+-    return YES;
+-  }
+-
+-  if (self.audioEngine == nil) {
+-    return NO;
+-  }
+-
+-  if (self.inputNode != nil) {
+-    return YES;
+-  }
+-
+-  [self applyVoiceProcessing];
+-  NSError *sessionError = nil;
+-  if (![self.sessionManager ensureActive:true error:&sessionError]) {
+-    NSLog(
+-        @"Error while activating audio session before input materialization: %@",
+-        [sessionError debugDescription]);
+-    return NO;
+-  }
+-
+-  AVAudioFormat *inputFormat = [self currentInputConnectionFormat];
+-
+-  if (inputFormat == nil) {
+-    return NO;
+-  }
+-
+-  if (_voiceProcessingApplied) {
+-    [self connectVoiceProcessingIOOutput:inputFormat];
+-  }
+-
+-  self.inputNode =
+-      [[AVAudioSinkNode alloc] initWithReceiverBlock:self.inputRegistration.receiverBlock];
+-  [self.audioEngine attachNode:self.inputNode];
+-  [self.audioEngine connect:self.audioEngine.inputNode to:self.inputNode format:inputFormat];
+-  return YES;
++  // MetroDuel patch: recording is left out, so a registered input never gets a node.
++  return ![self hasActiveInput];
+ }
+ 
+ /// @brief Connects the main mixer to the output in the input's format.
+@@ -311,42 +262,7 @@ static AudioEngine *_sharedInstance = nil;
+ // so this has to run before the input connection format is read.
+ - (void)applyVoiceProcessing
+ {
+-  BOOL wantsVoiceProcessing = self.inputRegistration.voiceProcessingEnabled &&
+-      ([self hasActiveInput] || self.inputNode != nil);
+-
+-  // A freshly created engine has voice processing off, so for playback-only
+-  // graphs there is nothing to undo - and reading `inputNode` would needlessly
+-  // pull the microphone into the engine.
+-  if (!wantsVoiceProcessing && !_voiceProcessingApplied) {
+-    return;
+-  }
+-
+-  if (self.audioEngine == nil) {
+-    return;
+-  }
+-
+-  AVAudioInputNode *systemInputNode = self.audioEngine.inputNode;
+-
+-  if (systemInputNode.isVoiceProcessingEnabled == wantsVoiceProcessing) {
+-    _voiceProcessingApplied = wantsVoiceProcessing;
+-    return;
+-  }
+-
+-  if ([self.audioEngine isRunning]) {
+-    [self.audioEngine stop];
+-  }
+-
+-  NSError *error = nil;
+-
+-  if (![systemInputNode setVoiceProcessingEnabled:wantsVoiceProcessing error:&error]) {
+-    NSLog(
+-        @"[AudioEngine] Error while setting voice processing to %@: %@",
+-        wantsVoiceProcessing ? @"true" : @"false",
+-        [error debugDescription]);
+-    return;
+-  }
+-
+-  _voiceProcessingApplied = wantsVoiceProcessing;
++  // MetroDuel patch: recording is left out, so there is no voice processing to apply.
+ }
+ 
+ - (void)materializeTrackedNodesIfNeeded
+@@ -401,7 +317,7 @@ static AudioEngine *_sharedInstance = nil;
+   [self.sourceNodes removeObjectForKey:sourceNodeId];
+   [self.sourceFormats removeObjectForKey:sourceNodeId];
+ 
+-  if (self.inputRegistration.suspended && self.inputNode != nil && ![self hasSources] &&
++  if (self.inputRegistration.suspended && self.sinkNode != nil && ![self hasSources] &&
+       self.state != AudioEngineState::AudioEngineStateInterrupted) {
+     [self releaseSuspendedInput];
+   }
+@@ -418,7 +334,7 @@ static AudioEngine *_sharedInstance = nil;
+   std::scoped_lock lock(_engineLock);
+   [self createAudioEngineIfNeeded];
+ 
+-  if (self.inputRegistration != nil || self.inputNode != nil) {
++  if (self.inputRegistration != nil || self.sinkNode != nil) {
+     [self resetInputNode];
+   }
+ 
+@@ -433,16 +349,16 @@ static AudioEngine *_sharedInstance = nil;
+ 
+ - (void)resetInputNode
+ {
+-  if (self.inputRegistration == nil && self.inputNode == nil) {
++  if (self.inputRegistration == nil && self.sinkNode == nil) {
+     return;
+   }
+ 
+-  if (self.inputNode != nil && self.audioEngine != nil) {
+-    [self.audioEngine detachNode:self.inputNode];
++  if (self.sinkNode != nil && self.audioEngine != nil) {
++    [self.audioEngine detachNode:self.sinkNode];
+   }
+ 
+   self.inputRegistration = nil;
+-  self.inputNode = nil;
++  self.sinkNode = nil;
+ 
+   if (![self hasTrackedGraph]) {
+     self.graphNeedsRebuild = false;
+@@ -611,7 +527,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
+   [self stopEngine];
+   [self rebuildAudioEngine];
+ 
+-  if ([self hasActiveInput] && self.inputNode == nil) {
++  if ([self hasActiveInput] && self.sinkNode == nil) {
+     NSLog(
+         @"Error while materializing the audio input node after interruption: missing live input format");
+     self.state = AudioEngineState::AudioEngineStateInterrupted;
+@@ -767,7 +683,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
+   // Never rebuilds; callers check `mustRebuildBeforeStart` first.
+   [self materializeTrackedNodesIfNeeded];
+ 
+-  if ([self hasActiveInput] && self.inputNode == nil) {
++  if ([self hasActiveInput] && self.sinkNode == nil) {
+     NSLog(@"Error while materializing the audio input node: missing live input format");
+     return false;
+   }
+@@ -875,7 +791,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
+ 
+     if (self.inputRegistration.suspended) {
+       self.inputRegistration.suspended = NO;
+-      const BOOL sinkStillRunning = self.inputNode != nil &&
++      const BOOL sinkStillRunning = self.sinkNode != nil &&
+           self.state == AudioEngineState::AudioEngineStateRunning && [self.audioEngine isRunning];
+ 
+       if (!sinkStillRunning) {
+diff --git a/ios/audioapi/ios/system/AudioSessionManager.mm b/ios/audioapi/ios/system/AudioSessionManager.mm
+index 753974bd7e9fbcd8cc1572b7462e3878fd5fe385..09f73f50ef0a4e2cc3666a983762c7273b5d8e3a 100644
+--- a/ios/audioapi/ios/system/AudioSessionManager.mm
++++ b/ios/audioapi/ios/system/AudioSessionManager.mm
+@@ -6,11 +6,6 @@
+ 
+ @interface AudioSessionManager ()
+ 
+-- (id)microphoneUsageDescriptionValue;
+-- (bool)usesAudioApplicationRecordPermissionAPI;
+-- (void)requestSystemRecordPermission:(void (^)(BOOL granted))completion;
+-- (NSInteger)currentRecordPermissionStatus;
+-- (NSString *)recordPermissionStatusString:(NSInteger)status;
+ - (NSString *)formatPorts:(NSArray<AVAudioSessionPortDescription *> *)ports;
+ 
+ @end
+@@ -266,74 +261,6 @@ static AudioSessionManager *_sharedInstance = nil;
+                        [self formatPorts:outputs]];
+ }
+ 
+-- (id)microphoneUsageDescriptionValue
+-{
+-  return [[NSBundle mainBundle] objectForInfoDictionaryKey:@"NSMicrophoneUsageDescription"];
+-}
+-
+-- (bool)usesAudioApplicationRecordPermissionAPI
+-{
+-#if TARGET_OS_SIMULATOR
+-  return false;
+-#else
+-  if (@available(iOS 17.0, *)) {
+-    return true;
+-  }
+-
+-  return false;
+-#endif
+-}
+-
+-- (void)requestSystemRecordPermission:(void (^)(BOOL granted))completion
+-{
+-  if ([self usesAudioApplicationRecordPermissionAPI]) {
+-    if (@available(iOS 17.0, *)) {
+-      [AVAudioApplication requestRecordPermissionWithCompletionHandler:completion];
+-      return;
+-    }
+-  }
+-
+-  [self.audioSession requestRecordPermission:completion];
+-}
+-
+-- (NSInteger)currentRecordPermissionStatus
+-{
+-  if ([self usesAudioApplicationRecordPermissionAPI]) {
+-    if (@available(iOS 17.0, *)) {
+-      return [[AVAudioApplication sharedInstance] recordPermission];
+-    }
+-  }
+-
+-  return [self.audioSession recordPermission];
+-}
+-
+-- (NSString *)recordPermissionStatusString:(NSInteger)status
+-{
+-  if ([self usesAudioApplicationRecordPermissionAPI]) {
+-    switch (status) {
+-      case AVAudioApplicationRecordPermissionUndetermined:
+-        return @"Undetermined";
+-      case AVAudioApplicationRecordPermissionGranted:
+-        return @"Granted";
+-      case AVAudioApplicationRecordPermissionDenied:
+-        return @"Denied";
+-      default:
+-        return @"Undetermined";
+-    }
+-  }
+-
+-  switch (status) {
+-    case AVAudioSessionRecordPermissionUndetermined:
+-      return @"Undetermined";
+-    case AVAudioSessionRecordPermissionGranted:
+-      return @"Granted";
+-    case AVAudioSessionRecordPermissionDenied:
+-      return @"Denied";
+-    default:
+-      return @"Undetermined";
+-  }
+-}
+-
+ - (NSString *)formatPorts:(NSArray<AVAudioSessionPortDescription *> *)ports
+ {
+   if (ports.count == 0) {
+@@ -356,38 +283,13 @@ static AudioSessionManager *_sharedInstance = nil;
+ - (void)requestRecordingPermissions:(RCTPromiseResolveBlock)resolve
+                              reject:(RCTPromiseRejectBlock)reject
+ {
+-  id value = [self microphoneUsageDescriptionValue];
+-  // if there is no entry NSMicrophoneUsageDescription calling
+-  // requestRecordPermission will quit an app
+-  if (value == nil) {
+-    reject(
+-        nil,
+-        @"There is no NSMicrophoneUsageDescription entry in info.plist file. App cannot access microphone without it.",
+-        nil);
+-    return;
+-  }
+-
+-  resolve([self requestRecordingPermissions]);
++  // MetroDuel patch: recording is left out of this build.
++  reject(nil, @"Recording is not available: this build has no microphone code.", nil);
+ }
+ 
+ - (NSString *)requestRecordingPermissions
+ {
+-  id value = [self microphoneUsageDescriptionValue];
+-
+-  if (value == nil) {
+-    return @"Denied";
+-  }
+-
+-  __block NSString *result = @"Denied";
+-  dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+-
+-  [self requestSystemRecordPermission:^(BOOL granted) {
+-    result = granted ? @"Granted" : @"Denied";
+-    dispatch_semaphore_signal(sem);
+-  }];
+-
+-  dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
+-  return result;
++  return @"Denied";
+ }
+ 
+ - (void)checkRecordingPermissions:(RCTPromiseResolveBlock)resolve
+@@ -398,7 +300,7 @@ static AudioSessionManager *_sharedInstance = nil;
+ 
+ - (NSString *)checkRecordingPermissions
+ {
+-  return [self recordPermissionStatusString:[self currentRecordPermissionStatus]];
++  return @"Denied";
+ }
+ 
+ - (void)getDevicesInfo:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject
