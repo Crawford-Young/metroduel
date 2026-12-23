@@ -76,12 +76,11 @@ export function BpmPicker({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel="Your guess"
-        accessibilityValue={{
-          min: MIN_TARGET_BPM,
-          max: MAX_TARGET_BPM,
-          now: value,
-          text: `${value} BPM`,
-        }}
+        // Not accessibilityValue, which React Native Web ignores.
+        aria-valuemin={MIN_TARGET_BPM}
+        aria-valuemax={MAX_TARGET_BPM}
+        aria-valuenow={value}
+        aria-valuetext={`${value} BPM`}
         accessibilityActions={ACCESSIBILITY_ACTIONS}
         onAccessibilityAction={onAccessibilityAction}
         className="w-full items-center gap-3"

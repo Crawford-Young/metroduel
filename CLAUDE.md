@@ -38,6 +38,7 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 
 ## Browser suite
 
+- State a browser must announce goes in `aria-*` props (`aria-checked`, `aria-valuenow`): React Native turns them into `accessibilityState` and `accessibilityValue`, which React Native Web ignores.
 - `e2e/` (Playwright, `pnpm e2e`) plays the static export in `dist/`, so run `pnpm build:web` after any app change or it tests the old build. Import `test` from `e2e/test.ts`, never from `@playwright/test`: it fails a test on any console error or uncaught error. `tapTempo` stops the page's clock between taps, which makes a tapped tempo exact on any machine; guess mode reads the tempo from the clicks Listen schedules. `@playwright/test` is pinned exactly, because each release expects its own browser build.
 
 ## Native-module note

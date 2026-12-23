@@ -17,7 +17,7 @@ export const test = base.extend<Fixtures>({
       })
       context.on('weberror', (webError) => {
         const error = webError.error()
-        errors.push(`uncaught: ${error.stack ?? error.message}`)
+        errors.push(`uncaught: ${error.stack || String(error)}`)
       })
       await runTest()
       base.expect(errors, 'errors from the app').toEqual([])

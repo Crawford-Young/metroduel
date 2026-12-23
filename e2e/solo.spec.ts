@@ -61,9 +61,12 @@ test('Tap: beating Rookie unlocks Regular, and both outlive a reload', async ({
   // Setup picks the toughest open tier.
   await expect(option(page, 'Regular')).toBeEnabled()
   await expect(option(page, 'Regular')).toBeChecked()
+  await expect(option(page, 'Rookie')).not.toBeChecked()
   await expect(option(page, 'Pro, locked')).toBeDisabled()
   await button(page, 'Start match').click()
-  await expect(page.getByLabel(/^Regular AI health/)).toBeVisible()
+  await expect(
+    page.getByRole('progressbar', { name: /^Regular AI health/ }),
+  ).toHaveAttribute('aria-valuetext', '160 of 160 HP')
 })
 
 declare global {

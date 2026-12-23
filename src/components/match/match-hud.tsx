@@ -163,13 +163,12 @@ function PlayerCard({
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={label}
-      accessibilityValue={{
-        min: 0,
-        max: STARTING_HP,
-        now: player.hp,
-        // Without a text iOS reads the value as a percentage.
-        text: `${player.hp} of ${STARTING_HP} HP`,
-      }}
+      // Not accessibilityValue, which React Native Web ignores.
+      aria-valuemin={0}
+      aria-valuemax={STARTING_HP}
+      aria-valuenow={player.hp}
+      // Without a text iOS reads the value as a percentage.
+      aria-valuetext={`${player.hp} of ${STARTING_HP} HP`}
       accessibilityState={{ selected: active }}
       className={`${large ? 'w-full' : 'flex-1'} gap-1.5 rounded-xl border-2 px-3 py-2 ${ring}`}
     >
