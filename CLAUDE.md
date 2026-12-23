@@ -45,6 +45,8 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 
 `react-native-mmkv`, `react-native-audio-api`, and `react-native-google-mobile-ads` are native modules. **Expo Go cannot run them** — all device QA uses an EAS dev build (`eas build --profile development`, which needs `expo-dev-client`) or a local prebuild. The runbook is in the README; store work left is in `docs/store-checklist.md`. Unit tests mock these modules: `jest.setup.ts` stubs the `react-native-nitro-modules` bridge, and `react-native-mmkv` then serves its own in-memory mock under Jest; `react-native-worklets` (under Reanimated) is swapped for the mock it ships.
 
+`patches/react-native-audio-api@1.0.2.patch` takes the library's microphone permission, live input and voice processing calls out of the iOS build, because Apple rejects an upload that references it without `NSMicrophoneUsageDescription` (ITMS-90683) and the game never records. Recording permission always answers "Denied"; playback behaves as before. The patch is tied to the exact version: when the library updates, redo or drop it (condition in `pnpm-workspace.yaml`).
+
 ## Conventions
 
 - Prettier: `semi: false`, `singleQuote: true`, trailing commas (prettier default), `endOfLine: auto`.
@@ -65,4 +67,5 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 
 - `pnpm-workspace.yaml` denies `unrs-resolver`'s install script explicitly (`allowBuilds: false`, read by pnpm 10.33 and 11; `ignoredBuiltDependencies` kept for older pnpm 10 builds), so installs stay clean under both majors.
 - `.github/workflows/ci.yml` runs lint, `format:check`, typecheck, Jest (100% coverage) and `pnpm audit --audit-level=high`. Its `play` job exports the web build, uploads it as the `web-preview` artifact and plays it. Every `pnpm-workspace.yaml` override carries its advisory and drop condition inline.
+- `.github/workflows/ios-build.yml` runs on pull requests that touch native dependencies or app config, and by hand. It makes an unsigned Release build on a Mac, and `scripts/check-ios-binary.js` fails it if any binary in the app references a microphone API on its list. Apple doesn't publish its list and scans only real uploads, so a pass is strong evidence, not proof.
 - Dependabot skips the packages the Expo SDK pins, patches included (security updates still come). Pick up SDK patches by hand: `pnpm update <name>` for ones inside the pinned range, and `pnpm exec expo install --check` for ranges that moved, then `pnpm add` the versions it names. That check needs `api.expo.dev`: with `EXPO_OFFLINE=1` it compares only against the version map inside the installed `expo`, so "up to date" can miss newer patches.

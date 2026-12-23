@@ -1,0 +1,73 @@
+name: iOS build
+
+# Builds the app the way a release does, minus signing, then checks that it
+# holds no microphone code. Slow, so only for changes that can alter the native app.
+on:
+  pull_request:
+    paths:
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - patches/**
+      - app.json
+      - app.config.js
+      - scripts/check-ios-binary.js
+      - .github/workflows/ios-build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Unsigned Release build
+    # Xcode 26: a dependency's Package.swift asks for Swift tools 6.2.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: 1
+      APP: build/Build/Products/Release-iphoneos/metroduel.app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tool versions
+        run: xcodebuild -version && pod --version
+      - name: Fill in a throwaway bundle id if app.json has none
+        run: |
+          jq '.expo.ios.bundleIdentifier //= "com.example.metroduel"' app.json > app.tmp.json
+          mv app.tmp.json app.json
+      - name: Generate the native project
+        run: pnpm exec expo prebuild --platform ios --no-install
+      - name: Install pods
+        working-directory: ios
+        run: pod install
+      - name: Build
+        run: >
+          xcodebuild build -quiet
+          -workspace ios/metroduel.xcworkspace
+          -scheme metroduel
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
+          COMPILER_INDEX_STORE_ENABLE=NO
+      - name: Check for microphone code
+        id: check
+        run: node scripts/check-ios-binary.js "$APP"
+      # Static libraries lose their name inside the app binary, so on a hit list
+      # every pod and build product that mentions one of the APIs.
+      - name: Find where the references come from
+        if: failure() && steps.check.outcome == 'failure'
+        run: |
+          grep -rlE 'AVAudioApplication|AVAudioRecorder|AVAudioSinkNode|AVCaptureAudioDataOutput|AudioQueueNewInput|[rR]ecordPermission|setVoiceProcessingEnabled:error:|\binputNode\b' \
+            ios/Pods build/Build/Products | head -100

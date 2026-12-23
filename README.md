@@ -170,11 +170,11 @@ Build again after any change to a native dependency, `app.json` or `app.config.j
 2. Raise `version` in `app.json`.
 3. `eas build --profile production --platform ios`
 4. `eas submit --profile production --platform ios` sends the build to TestFlight.
-5. Read Apple's email about the upload. The audio library contains microphone code that the app never calls, so Apple may ask for `NSMicrophoneUsageDescription` (ITMS-90683). If it does, add one under `ios.infoPlist` in `app.json`.
+5. Read Apple's email about the upload. Apple rejects a build that contains microphone code without an `NSMicrophoneUsageDescription` (ITMS-90683). The game never records, so `patches/react-native-audio-api@1.0.2.patch` leaves that code out, and the iOS build workflow checks the result. Apple's own scan runs only on a real upload, so the first one is the real test. If Apple still objects, find the library the code comes from and leave it out there too, rather than ask players for the microphone.
 6. Test the TestFlight build on a phone, then send it for review from App Store Connect.
 
 What the App Store listing still needs is in [`docs/store-checklist.md`](./docs/store-checklist.md). Drafts of the [privacy policy](./docs/privacy-policy.md) and [support page](./docs/support.md) are next to it.
 
 ## Notes
 
-- CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck, Jest at 100% coverage and `pnpm audit --audit-level=high` on every pull request and push to `main`. A second job exports the web build, uploads it as `web-preview` and plays it with `pnpm e2e`; if a test fails, the Playwright report is attached too. Dependabot opens grouped weekly updates.
+- CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck, Jest at 100% coverage and `pnpm audit --audit-level=high` on every pull request and push to `main`. A second job exports the web build, uploads it as `web-preview` and plays it with `pnpm e2e`; if a test fails, the Playwright report is attached too. Pull requests that can change the native app also get an unsigned Release build on a Mac, checked for microphone code (`.github/workflows/ios-build.yml`). It can be started by hand too. Dependabot opens grouped weekly updates.
