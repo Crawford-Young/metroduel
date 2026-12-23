@@ -11,6 +11,8 @@ on:
       - patches/**
       - app.json
       - app.config.js
+      - babel.config.js
+      - metro.config.js
       - scripts/check-ios-binary.js
       - .github/workflows/ios-build.yml
   workflow_dispatch:
