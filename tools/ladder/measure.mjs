@@ -28,7 +28,7 @@ const { emptyStats, isTierUnlocked, recordMatch } =
 
 const MATCHES = Number(process.argv[2] ?? 20000)
 const SEED = Number(process.argv[3] ?? 1)
-const TAPS = 4
+const TAPS = 4 // BEATS in src/components/match/beat-pips.tsx, which Node can't load
 
 /** Seeded generator (mulberry32), so a run repeats exactly. */
 function seeded(seed) {
@@ -90,7 +90,7 @@ function playMatch(player, mode, tier, rngs) {
     target: randomTarget(rngs.target),
   })
   let first = null
-  let opener = null
+  let opener
   const misses = [0, 0]
   for (;;) {
     const { target } = state.duel
@@ -103,7 +103,7 @@ function playMatch(player, mode, tier, rngs) {
       answer: aiAnswer({ target, mode, tier, rng: rngs.ai }),
     })
     const { lastResult } = state.duel
-    opener ??= lastResult.winner
+    if (opener === undefined) opener = lastResult.winner // null: round 1 was a tie
     misses[0] += lastResult.p1Distance
     misses[1] += lastResult.p2Distance
     const record = matchRecord(state, tier, 0)
@@ -174,21 +174,34 @@ function climb(player, mode, tier, second) {
   }
   counts.sort((a, b) => a - b)
   const at = (q) => counts[Math.floor(q * (counts.length - 1))]
-  const text = (n) => (n >= CAP ? `over ${CAP}` : String(n))
+  const text = (n) => (n >= CAP ? `${CAP} or more` : String(n))
   return `${text(at(0.5))} (${text(at(0.9))})`
 }
 
-/** The average error, as a share of the tempo, at which a player wins half their matches. */
+/** Average miss of a player's answers, as a share of the target. */
+function averageMiss(player, mode) {
+  const rngs = streams(SEED + 3)
+  let sum = 0
+  for (let i = 0; i < MATCHES; i++) {
+    const target = randomTarget(rngs.target)
+    const answer = playerAnswer(player, mode, target, rngs.player)
+    sum += Math.abs(answer - target) / target
+  }
+  return `${((100 * sum) / MATCHES).toFixed(1)}%`
+}
+
+/** The average miss (as `averageMiss` counts it) of a player who wins half their matches. */
 function breakEven(mode, tier) {
   let low = 0.001
   let high = 0.6
+  const withError = (mean) => ({
+    hear: () => fromMean(mean),
+    feel: fromMean(mean),
+    jitter: 0,
+  })
   for (let i = 0; i < 12; i++) {
     const mid = (low + high) / 2
-    const player = {
-      hear: () => fromMean(mid),
-      feel: fromMean(mid),
-      jitter: 0,
-    }
+    const player = withError(mid)
     const rngs = streams(SEED + 2)
     let won = 0
     const n = Math.max(1, Math.round(MATCHES / 5))
@@ -198,13 +211,13 @@ function breakEven(mode, tier) {
     if (won > n / 2) low = mid
     else high = mid
   }
-  return `${(100 * low).toFixed(1)}%`
+  return averageMiss(withError(low), mode)
 }
 
 console.log(`${MATCHES} matches per row, seed ${SEED}\n`)
 for (const mode of ['tap', 'guess']) {
   console.log(
-    `### ${mode} mode\n\n| Player | Tier | Wins | Wins with Second Wind | Rounds, median (10-90%) | Matches to a first win, median (90%) | The same with Second Wind | Won by whoever took round 1 | Won by the less accurate side |\n|---|---|---|---|---|---|---|---|---|`,
+    `### ${mode} mode\n\n| Player | Tier | Wins | Wins with Second Wind | Rounds, median (10-90%) | Matches to a first win, median (90%) | The same with Second Wind | Won by whoever took round 1 (ties left out) | Won by the less accurate side |\n|---|---|---|---|---|---|---|---|---|`,
   )
   for (const player of PLAYERS) {
     for (const tier of AI_TIERS) {
@@ -216,6 +229,6 @@ for (const mode of ['tap', 'guess']) {
     }
   }
   console.log(
-    `\nAverage error that wins half the matches: ${AI_TIERS.map((tier) => `${tier} ${breakEven(mode, tier)}`).join(', ')}\n`,
+    `\nAverage miss of each player's answers: ${PLAYERS.map((player) => `${player.name} ${averageMiss(player, mode)}`).join(', ')}\n\nAverage miss that wins half the matches: ${AI_TIERS.map((tier) => `${tier} ${breakEven(mode, tier)}`).join(', ')}\n`,
   )
 }
