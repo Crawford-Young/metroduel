@@ -82,7 +82,8 @@ export function Choice({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled }}
+      // Not accessibilityState, which React Native Web ignores. `disabled` sets its own state.
+      aria-checked={selected}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint ?? (pill ? hint : undefined)}
       disabled={disabled}

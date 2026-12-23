@@ -58,9 +58,10 @@ test('Tap: beating Rookie unlocks Regular, and both outlive a reload', async ({
 
   await page.getByTestId('page-back').click()
   await page.getByTestId('menu-play').click()
-  await expect(option(page, 'Regular')).toBeEnabled()
-  await expect(option(page, 'Pro, locked')).toBeDisabled()
   // Setup picks the toughest open tier.
+  await expect(option(page, 'Regular')).toBeEnabled()
+  await expect(option(page, 'Regular')).toBeChecked()
+  await expect(option(page, 'Pro, locked')).toBeDisabled()
   await button(page, 'Start match').click()
   await expect(page.getByLabel(/^Regular AI health/)).toBeVisible()
 })
