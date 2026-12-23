@@ -153,6 +153,12 @@ function MatchPlay({
     target: state.target,
     onSubmit: loop.submit,
   }
+  const humanProps = {
+    ...turnProps,
+    askingToLeave: question.asking,
+    useTempoPlaybackImpl,
+    useTapHapticImpl,
+  }
 
   const content = ((): React.JSX.Element | null => {
     switch (state.phase) {
@@ -162,9 +168,7 @@ function MatchPlay({
             key={`p1-${state.roundNumber}`}
             player={names[0]}
             handoff={opponent === 'hotseat'}
-            useTempoPlaybackImpl={useTempoPlaybackImpl}
-            useTapHapticImpl={useTapHapticImpl}
-            {...turnProps}
+            {...humanProps}
           />
         )
       case 'p2-turn':
@@ -173,9 +177,7 @@ function MatchPlay({
             key={`p2-${state.roundNumber}`}
             player={names[1]}
             handoff
-            useTempoPlaybackImpl={useTempoPlaybackImpl}
-            useTapHapticImpl={useTapHapticImpl}
-            {...turnProps}
+            {...humanProps}
           />
         ) : (
           <MatchStage>

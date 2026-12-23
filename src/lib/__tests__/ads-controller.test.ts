@@ -1,3 +1,5 @@
+import { AppState, type AppStateStatus } from 'react-native'
+
 import { resolveAdConfig, type AdsOn } from '@/lib/ads/config'
 import {
   AD_LOAD_TIMEOUT_MS,
@@ -370,6 +372,25 @@ describe('consent', () => {
     expect(ads.canShowAds()).toBe(false)
   })
 
+  it('shares one privacy form between overlapping calls, then opens a new one', async () => {
+    let closeForm: (snapshot: ConsentSnapshot) => void = () => undefined
+    const sdk = fakeSdk({
+      showPrivacyOptions: jest.fn(
+        () => new Promise<ConsentSnapshot>((resolve) => (closeForm = resolve)),
+      ),
+    })
+    const ads = createAdsController(ON, async () => sdk)
+    const both = [ads.openPrivacyOptions(), ads.openPrivacyOptions()]
+    await flush()
+    closeForm(DENIED)
+    expect(await Promise.all(both)).toEqual([DENIED, DENIED])
+    expect(sdk.showPrivacyOptions).toHaveBeenCalledTimes(1)
+
+    void ads.openPrivacyOptions()
+    await flush()
+    expect(sdk.showPrivacyOptions).toHaveBeenCalledTimes(2)
+  })
+
   it('reads the settled consent without running a flow', async () => {
     const sdk = fakeSdk({ showPrivacyOptions: jest.fn(async () => DENIED) })
     const ads = createAdsController(ON, async () => sdk)
@@ -619,6 +640,83 @@ describe('full-screen ads', () => {
     sdk.ads[0].emit('loaded')
     jest.advanceTimersByTime(AD_MAX_SHOW_MS)
     expect(await result).toBe(false)
+  })
+
+  describe('while the player leaves the app', () => {
+    const listeners = new Set<(state: AppStateStatus) => void>()
+    const stateBefore = AppState.currentState
+    const listen = jest.mocked(AppState.addEventListener)
+    const listenBefore = listen.getMockImplementation()
+    const go = (state: AppStateStatus): void => {
+      AppState.currentState = state
+      listeners.forEach((listener) => listener(state))
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers()
+      listen.mockImplementation((_type, listener) => {
+        listeners.add(listener)
+        return { remove: () => void listeners.delete(listener) }
+      })
+    })
+    afterEach(() => {
+      listeners.clear()
+      AppState.currentState = stateBefore
+      listen.mockImplementation(listenBefore)
+    })
+
+    async function showing(): Promise<{
+      readonly ad: FakeAd
+      readonly outcome: jest.Mock
+    }> {
+      const sdk = fakeSdk()
+      const ads = await started(sdk)
+      const outcome = jest.fn()
+      void ads.showRewarded().then(outcome)
+      await flush()
+      sdk.ads[0].emit('loaded')
+      return { ad: sdk.ads[0], outcome }
+    }
+
+    it('stops the cut-off while away and starts it afresh on return', async () => {
+      const { ad, outcome } = await showing()
+      jest.advanceTimersByTime(AD_MAX_SHOW_MS - 1)
+      go('inactive')
+      go('background')
+      jest.advanceTimersByTime(AD_MAX_SHOW_MS * 2)
+      go('active')
+      jest.advanceTimersByTime(AD_MAX_SHOW_MS - 1)
+      await flush()
+      expect(outcome).not.toHaveBeenCalled()
+
+      // Stuck all the same: it is still abandoned, and nothing keeps listening.
+      jest.advanceTimersByTime(1)
+      await flush()
+      expect(outcome).toHaveBeenCalledWith(false)
+      expect(ad.destroy).toHaveBeenCalledTimes(1)
+      expect(listeners.size).toBe(0)
+    })
+
+    it('stops the cut-off under a call banner, which is only inactive', async () => {
+      const { outcome } = await showing()
+      go('inactive')
+      jest.advanceTimersByTime(AD_MAX_SHOW_MS * 2)
+      await flush()
+      expect(outcome).not.toHaveBeenCalled()
+    })
+
+    it('waits for the return when the ad loads while away', async () => {
+      go('background')
+      const { outcome } = await showing()
+      jest.advanceTimersByTime(AD_MAX_SHOW_MS * 2)
+      await flush()
+      expect(outcome).not.toHaveBeenCalled()
+
+      go('active')
+      jest.advanceTimersByTime(AD_MAX_SHOW_MS)
+      await flush()
+      expect(outcome).toHaveBeenCalledWith(false)
+    })
   })
 
   it('takes a custom maximum show time', async () => {

@@ -24,6 +24,27 @@ describe('mmkvStateStorage', () => {
   })
 })
 
+describe('mmkvStateStorage on a full phone', () => {
+  it('fails quietly, and saves again once there is room', () => {
+    const mmkv = createMMKV({ id: 'full-phone-test' })
+    const storage = mmkvStateStorage(mmkv)
+    storage.setItem('k', 'old')
+    const full = (): never => {
+      throw new Error('Failed to set value for key')
+    }
+    const set = jest.spyOn(mmkv, 'set').mockImplementation(full)
+    const remove = jest.spyOn(mmkv, 'remove').mockImplementation(full)
+    expect(() => storage.setItem('k', 'new')).not.toThrow()
+    expect(() => storage.removeItem('k')).not.toThrow()
+    expect(storage.getItem('k')).toBe('old')
+
+    set.mockRestore()
+    remove.mockRestore()
+    storage.setItem('k', 'new')
+    expect(storage.getItem('k')).toBe('new')
+  })
+})
+
 describe('createMetaStorage', () => {
   it('opens the meta MMKV instance and reads back what it writes', () => {
     const storage = createMetaStorage()

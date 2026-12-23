@@ -14,6 +14,7 @@ import {
   SettingsScreen,
   type SettingsAds,
 } from '@/components/settings/settings-screen'
+import { ARMING_DELAY_MS } from '@/hooks/useArmed'
 import { createMetaStore, type MetaStore } from '@/hooks/useMetaStore'
 import { withSoundGate } from '@/hooks/useSoundGatedPlayback'
 import type { TempoPlayback } from '@/hooks/useTempoPlayback'
@@ -234,6 +235,8 @@ describe('SettingsScreen — sound reaches guess-mode playback', () => {
 })
 
 describe('SettingsScreen — privacy options', () => {
+  afterEach(() => jest.useRealTimers())
+
   it('hides the row when consent does not require it', async () => {
     const ads = fakeAds(NO_PRIVACY_ROW)
     await renderSettings(
@@ -255,6 +258,27 @@ describe('SettingsScreen — privacy options', () => {
     )
 
     expect(ads.openPrivacyOptions).toHaveBeenCalledTimes(1)
+  })
+
+  it('sleeps while the form is open and for a moment after it closes', async () => {
+    jest.useFakeTimers()
+    const ads = fakeAds(PRIVACY_ROW)
+    let closeForm: (snapshot: ConsentSnapshot) => void = () => undefined
+    ads.openPrivacyOptions.mockReturnValueOnce(
+      new Promise<ConsentSnapshot>((resolve) => (closeForm = resolve)),
+    )
+    await renderSettings(
+      <BoundSettings store={createMetaStore(memoryStorage())} ads={ads} />,
+    )
+    const row = screen.getByRole('button', { name: 'Privacy options' })
+
+    await fireEvent.press(row)
+    expect(row).toBeDisabled()
+    await act(async () => closeForm(PRIVACY_ROW))
+    await act(() => jest.advanceTimersByTime(ARMING_DELAY_MS - 1))
+    expect(row).toBeDisabled()
+    await act(() => jest.advanceTimersByTime(1))
+    expect(row).toBeEnabled()
   })
 
   it('follows the snapshot the privacy form returns', async () => {

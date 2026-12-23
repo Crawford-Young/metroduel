@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { AppText } from '@/components/ui/text'
 import { useAnnouncement } from '@/hooks/useAnnouncement'
 import { useAppColorScheme } from '@/hooks/useAppColorScheme'
+import { ARMING_DELAY_MS } from '@/hooks/useArmed'
 import { useLargeText } from '@/hooks/useLargeText'
 import type { MetaSettings } from '@/hooks/useMetaStore'
 import type { ConsentSnapshot } from '@/lib/ads/sdk'
@@ -48,6 +49,7 @@ export function SettingsScreen({
   onBack,
 }: SettingsScreenProps): React.JSX.Element {
   const [privacyRow, setPrivacyRow] = useState(false)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [cleared, setCleared] = useState(false)
   useAnnouncement(cleared ? CLEARED : null)
@@ -59,8 +61,11 @@ export function SettingsScreen({
   }, [ads])
 
   const openPrivacyOptions = async (): Promise<void> => {
+    setPrivacyOpen(true)
     const snapshot = await ads.openPrivacyOptions()
     setPrivacyRow(snapshot.privacyOptionsRequired)
+    // A second tap on the button that closed the form can land on this row.
+    setTimeout(() => setPrivacyOpen(false), ARMING_DELAY_MS)
   }
 
   return (
@@ -97,6 +102,8 @@ export function SettingsScreen({
               variant="outline"
               className="w-full px-6 py-4"
               accessibilityHint="Review or change your ad consent choices"
+              disabled={privacyOpen}
+              dimmed={false}
               onPress={() => void openPrivacyOptions()}
             />
           </View>

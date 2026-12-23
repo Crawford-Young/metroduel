@@ -18,7 +18,7 @@ import colors from '@/theme/colors.json'
 beforeEach(() => setFontScale(1))
 
 function fakePlayback(): TempoPlayback & { play: jest.Mock } {
-  return { play: jest.fn() }
+  return { play: jest.fn(async () => true) }
 }
 
 /** Lets the buttons that just appeared arm. */
@@ -171,7 +171,6 @@ describe('HumanTurn — tap mode', () => {
     expect(screen.getByLabelText('100 BPM')).toBeOnTheScreen()
 
     await arm()
-    jest.setSystemTime(0)
     await fireEvent(screen.getByRole('button', { name: 'Tap' }), 'pressIn')
 
     expect(screen.getByLabelText('1 of 4 taps')).toBeOnTheScreen()
@@ -200,8 +199,8 @@ describe('HumanTurn — tap mode', () => {
     await arm()
 
     // Intervals of 400, 600 and 500 ms average 500 ms -> 120 BPM.
-    for (const at of [0, 400, 1000, 1500]) {
-      jest.setSystemTime(at)
+    for (const gap of [0, 400, 600, 500]) {
+      await act(() => jest.advanceTimersByTime(gap))
       await fireEvent(tap, 'pressIn')
     }
 
@@ -328,6 +327,8 @@ describe('HumanTurn — tap pad', () => {
 })
 
 describe('HumanTurn — guess mode', () => {
+  setUpNativeStyles('components/ui/button.tsx')
+
   /** Renders the turn with Submit armed, unless told not to wait. */
   async function renderGuess(
     playback = fakePlayback(),
@@ -391,13 +392,58 @@ describe('HumanTurn — guess mode', () => {
     expect(playback.play).toHaveBeenCalledWith(93, 8)
 
     const replay = screen.getByRole('button', { name: 'Listen (1 left)' })
+    // Asleep, but not faded, until its own eight beats are over.
+    expect(replay).toBeDisabled()
+    expect(styleOf(replay).opacity).toBeUndefined()
+    await act(() => jest.advanceTimersByTime((8 * 60_000) / 93 - 1))
+    expect(replay).toBeDisabled()
+    await act(() => jest.advanceTimersByTime(1))
     expect(replay).toBeEnabled()
     await fireEvent.press(replay)
 
     expect(playback.play).toHaveBeenCalledTimes(2)
-    expect(
-      screen.getByRole('button', { name: 'Listen (0 left)' }),
-    ).toBeDisabled()
+    const spent = screen.getByRole('button', { name: 'Listen (0 left)' })
+    expect(spent).toBeDisabled()
+    expect(styleOf(spent).opacity).toBeCloseTo(0.4)
+  })
+
+  it('keeps Listen asleep for all eight beats when they start late', async () => {
+    const playback = fakePlayback()
+    let start: (heard: boolean) => void = () => undefined
+    playback.play.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        start = resolve
+      }),
+    )
+    await renderGuess(playback)
+    await fireEvent.press(screen.getByRole('button', { name: 'Listen' }))
+    await act(() => jest.advanceTimersByTime(1_000))
+    await act(async () => start(true))
+
+    const replay = screen.getByRole('button', { name: 'Listen (1 left)' })
+    await act(() => jest.advanceTimersByTime((8 * 60_000) / 93 - 1))
+    expect(replay).toBeDisabled()
+    await act(() => jest.advanceTimersByTime(1))
+    expect(replay).toBeEnabled()
+  })
+
+  it('keeps the listen when play() reports no sound', async () => {
+    const playback = fakePlayback()
+    playback.play.mockResolvedValue(false)
+    await renderGuess(playback)
+    await fireEvent.press(screen.getByRole('button', { name: 'Listen' }))
+    expect(screen.getByRole('button', { name: 'Listen' })).toBeEnabled()
+  })
+
+  it('brings Listen back even if play() never answers', async () => {
+    const playback = fakePlayback()
+    playback.play.mockReturnValue(new Promise(() => undefined))
+    await renderGuess(playback)
+    const listen = screen.getByRole('button', { name: 'Listen' })
+    await fireEvent.press(listen)
+    expect(listen).toBeDisabled()
+    await act(() => jest.advanceTimersByTime((8 * 60_000) / 93))
+    expect(listen).toBeEnabled()
   })
 
   it('tells VoiceOver what Listen does', async () => {

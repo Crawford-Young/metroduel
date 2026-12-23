@@ -389,6 +389,23 @@ describe('rehydrating a malformed blob', () => {
     )
   })
 
+  it('counts a pending match from another version once, across relaunches', async () => {
+    const storage = memoryStorage()
+    storage.setItem(
+      META_STORE_KEY,
+      JSON.stringify({
+        version: META_SCHEMA_VERSION + 1,
+        state: { settings: { sound: false }, pendingMatch: loss },
+      }),
+    )
+    for (let launch = 0; launch < 2; launch++) {
+      const store = createMetaStore(storage)
+      await store.persist.rehydrate()
+      expect(store.getState().settings.sound).toBe(false)
+      expect(store.getState().stats.recent).toEqual([loss])
+    }
+  })
+
   it('round-trips a valid blob unchanged', async () => {
     const storage = memoryStorage()
     const first = createMetaStore(storage)

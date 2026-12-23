@@ -30,6 +30,20 @@ describe('withSoundGate', () => {
     expect(play).not.toHaveBeenCalled()
   })
 
+  it('reports what really played: nothing while sound is off', async () => {
+    let soundOn = true
+    const useGated = withSoundGate(
+      (): TempoPlayback => ({ play: async () => true }),
+      () => soundOn,
+    )
+    const { result, rerender } = await renderHook(() => useGated())
+    await expect(result.current.play(90, 8)).resolves.toBe(true)
+
+    soundOn = false
+    await rerender({})
+    await expect(result.current.play(90, 8)).resolves.toBe(false)
+  })
+
   it('follows the setting when it changes between renders', async () => {
     const play = jest.fn()
     let soundOn = false

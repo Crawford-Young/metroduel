@@ -2,7 +2,7 @@
 // Divergence: the context type comes from react-native-audio-api, not the DOM.
 import type { BaseAudioContext } from 'react-native-audio-api'
 
-const CLICK_DURATION_SEC = 0.05
+export const CLICK_DURATION_SEC = 0.05
 
 /** Schedule a single metronome click on the given AudioContext at `time` (sec). */
 export function scheduleClick(

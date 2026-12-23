@@ -43,7 +43,7 @@ export function StatsScreen({
   stats,
   onBack,
 }: StatsScreenProps): React.JSX.Element {
-  const fresh = stats.matchesPlayed === 0
+  const fresh = stats.matchesPlayed === 0 && stats.recent.length === 0
   return (
     <ScrollView testID="stats-scroll" className="flex-1">
       <PageHeader title="Stats" onBack={onBack} />
