@@ -2,6 +2,7 @@ import { Text, View } from 'react-native'
 
 import { BorderTag } from '@/components/match/border-tag'
 import { AppText, TABULAR_NUMS } from '@/components/ui/text'
+import { useLargeText } from '@/hooks/useLargeText'
 import type { PlayerIndex, RoundResult } from '@/lib/duel/types'
 
 /** Player 1's name in solo play; the copy then speaks to them. */
@@ -83,6 +84,10 @@ export function roundSpoken(summary: RoundSummaryProps): string {
 
 /** Each player's answer and how far off it was; the closest one is ringed. */
 export function RoundAnswers(summary: RoundSummaryProps): React.JSX.Element {
+  // At large text each row would wrap in its own place, so all of them stack.
+  const layout = useLargeText()
+    ? 'items-start'
+    : 'flex-row flex-wrap items-center gap-x-3'
   return (
     <View className="w-full gap-3">
       {answers(summary).map((answer) => {
@@ -93,7 +98,7 @@ export function RoundAnswers(summary: RoundSummaryProps): React.JSX.Element {
             key={name}
             accessible
             accessibilityLabel={answerSpoken(answer)}
-            className={`w-full flex-row flex-wrap items-center gap-x-3 rounded-xl border-2 px-4 py-2 ${
+            className={`w-full ${layout} rounded-xl border-2 px-4 py-2 ${
               closest
                 ? 'border-accent dark:border-accent-dark'
                 : 'border-border dark:border-border-dark'

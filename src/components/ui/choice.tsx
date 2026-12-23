@@ -90,7 +90,7 @@ export function Choice({
       onPress={onSelect}
       className={`${minTarget(className)} justify-center self-stretch border-2 active:opacity-80 ${SHAPES[variant]} ${
         selected ? SELECTED : UNSELECTED
-      } ${disabled ? 'opacity-40' : ''} ${className}`}
+      } ${disabled ? 'opacity-60' : ''} ${className}`}
     >
       <AppText variant="heading" className={pill ? 'text-center' : ''}>
         {title}

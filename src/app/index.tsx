@@ -35,6 +35,7 @@ export default function HomeScreen(): React.JSX.Element {
               accessibilityRole="header"
               numberOfLines={1}
               adjustsFontSizeToFit
+              className="max-w-full"
             >
               MetroDuel
             </AppText>

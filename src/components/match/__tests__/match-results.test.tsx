@@ -357,6 +357,22 @@ describe('MatchVictory', () => {
     expect(onAccept).toHaveBeenCalledTimes(1)
   })
 
+  it.each(['none', 'second-wind'] as const)(
+    'explains the Second Wind above the final round, pending %s',
+    async (pending) => {
+      await renderVictory({
+        winner: 1,
+        result: defeat,
+        pending,
+        secondWind: { onAccept: jest.fn(), noReward: false },
+      })
+      // In drawn order: the offer must not end up below the fold.
+      const [first, second] = screen.getAllByText(/^(Watch an ad|Final round)/)
+      expect(first).toHaveTextContent(/^Watch an ad/)
+      expect(second).toHaveTextContent(/^Final round/)
+    },
+  )
+
   it('says so, and announces it, when the ad ended without a reward', async () => {
     const announce = spyOnAnnounce()
     await renderVictory({
@@ -508,5 +524,18 @@ describe('results at large text', () => {
     const answer = screen.getByLabelText('P1, 118 BPM, 2 too slow, closest')
     expect(styleOf(answer).flexWrap).toBe('wrap')
     expect(within(answer).getByText('P1').props.numberOfLines).toBeUndefined()
+  })
+
+  it('stacks every answer the same way at large text', async () => {
+    await setFontScale(3.571)
+    await render(
+      <MatchReveal names={NAMES} result={P1_WINS} onNext={jest.fn()} />,
+    )
+
+    for (const label of [/^P1, /, /^P2, /]) {
+      const row = styleOf(screen.getByLabelText(label))
+      expect(row.flexDirection).toBeUndefined()
+      expect(row.alignItems).toBe('flex-start')
+    }
   })
 })
