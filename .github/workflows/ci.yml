@@ -36,3 +36,34 @@ jobs:
         run: pnpm test
       - name: Security audit
         run: pnpm audit --audit-level=high
+
+  play:
+    name: Play the web build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Export the web build
+        run: pnpm build:web
+      # Before the tests, so a build that fails them can still be downloaded and tried.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-preview
+          path: dist
+          if-no-files-found: error
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Play whole matches
+        run: pnpm e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report

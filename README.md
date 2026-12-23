@@ -4,7 +4,7 @@ A standalone iOS rhythm-battle game built with Expo / React Native. Guess or tap
 
 ## Stack
 
-Expo SDK 57 · TypeScript (strict) · Expo Router · NativeWind v4 · Zustand · react-native-mmkv · react-native-audio-api · expo-haptics · env-gated AdMob · Jest + React Native Testing Library · Maestro · EAS.
+Expo SDK 57 · TypeScript (strict) · Expo Router · NativeWind v4 · Zustand · react-native-mmkv · react-native-audio-api · expo-haptics · env-gated AdMob · Jest + React Native Testing Library · Playwright · Maestro · EAS.
 
 ## How to play
 
@@ -51,6 +51,8 @@ pnpm start        # Metro dev server (needs a dev build on device for native mod
 | `pnpm start`                        | Start the Metro dev server                                       |
 | `pnpm ios` / `pnpm android`         | Start with the native platform target                            |
 | `pnpm web`                          | Start for the browser (previews only; no ads SDK on web)         |
+| `pnpm build:web`                    | Export the web build to `dist/`                                  |
+| `pnpm e2e`                          | Play whole matches on that build in Chromium (Playwright)        |
 | `pnpm test`                         | Jest + RNTL with coverage (100% on `src/lib/**`, `src/hooks/**`) |
 | `pnpm typecheck`                    | `tsc --noEmit`                                                   |
 | `pnpm lint`                         | ESLint (expo flat config + strict TS)                            |
@@ -97,7 +99,15 @@ src/
 ## Testing
 
 - **Unit and screen tests:** `pnpm test` (Jest + React Native Testing Library). Screen components get their native hooks and singletons as props, so their tests load no native module.
-- **End-to-end:** Maestro flows in `.maestro/`. They need a Mac with the iOS simulator, and a release-mode build. A dev build opens on its list of dev servers, so the flows never reach the menu:
+- **Whole matches in a browser:** Playwright specs in `e2e/` play the exported web build from the menu to the end screen: solo in both game modes, hot-seat, leaving early, and stats and settings after a reload. Any error the app logs or throws fails the test.
+
+  ```sh
+  pnpm exec playwright install chromium   # once, and after a Playwright update
+  pnpm build:web                          # again after every change to the app
+  pnpm e2e
+  ```
+
+- **End-to-end on iOS:** Maestro flows in `.maestro/`. They need a Mac with the iOS simulator, and a release-mode build. A dev build opens on its list of dev servers, so the flows never reach the menu:
 
   ```sh
   eas build --profile simulator --platform ios
@@ -111,6 +121,16 @@ src/
   | `persistence.yaml`   | a finished match and the Sound setting survive a relaunch           |
 
   `.maestro/subflows/` holds the shared match loops; `maestro test .maestro` runs only the top-level flows.
+
+## Try it in a browser
+
+Every CI run attaches the web build to its summary page as the `web-preview` artifact. Download it (GitHub asks you to sign in), unzip it into a folder called `web-preview`, and from the folder that holds it run this on Windows, macOS or Linux:
+
+```sh
+pnpm dlx serve web-preview
+```
+
+Then open <http://localhost:3000>. This is a preview for trying the game: v1 is iOS only, and the browser build has no ads and no vibration.
 
 ## Building and releasing
 
@@ -157,4 +177,4 @@ What the App Store listing still needs is in [`docs/store-checklist.md`](./docs/
 
 ## Notes
 
-- CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck, Jest at 100% coverage and `pnpm audit --audit-level=high` on every pull request and push to `main`. Dependabot opens grouped weekly updates.
+- CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck, Jest at 100% coverage and `pnpm audit --audit-level=high` on every pull request and push to `main`. A second job exports the web build, uploads it as `web-preview` and plays it with `pnpm e2e`; if a test fails, the Playwright report is attached too. Dependabot opens grouped weekly updates.

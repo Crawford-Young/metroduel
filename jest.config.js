@@ -13,6 +13,8 @@ module.exports = {
   // The first render in a file loads and transforms React Native inside that test's own time:
   // ~0.3 s with a warm transform cache, ~6 s with a cold one, more on a CI runner.
   testTimeout: 30_000,
+  // e2e/ holds Playwright specs (`pnpm e2e`), which Jest's own test pattern matches too.
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/e2e/'],
   setupFiles: ['<rootDir>/jest.setup.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

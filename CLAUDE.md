@@ -36,6 +36,10 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 - Consent is gathered by `ads.start()`, called only from the root layout: at launch, and on each return to the menu. Once a flow has succeeded, later calls don't gather again; a failed one (offline launch) is retried on that next return, so a retry only ever starts on the menu (a slow one can still finish over the next screen). The settings screen reads `ads.currentConsent()` for the Privacy options row: it never runs a flow, and waits for the launch call while that is in flight or not yet made.
 - Maestro flows (`.maestro/`) take the bundle identifier as `APP_ID` and run with ads off, on a release-mode build (the `simulator` profile): a dev build opens on its server list. Button labels render as written (sentence case, verb first), so flows match them exactly; only the `label` text variant is uppercase and needs a `(?i)` pattern. Rows labelled as one VoiceOver stop (the stats rows) are one element to Maestro too, so flows match the spoken label, not the drawn text.
 
+## Browser suite
+
+- `e2e/` (Playwright, `pnpm e2e`) plays the static export in `dist/`, so run `pnpm build:web` after any app change or it tests the old build. Import `test` from `e2e/test.ts`, never from `@playwright/test`: it fails a test on any console error or uncaught error. `tapTempo` stops the page's clock between taps, which makes a tapped tempo exact on any machine; guess mode reads the tempo from the clicks Listen schedules. `@playwright/test` is pinned exactly, because each release expects its own browser build.
+
 ## Native-module note
 
 `react-native-mmkv`, `react-native-audio-api`, and `react-native-google-mobile-ads` are native modules. **Expo Go cannot run them** — all device QA uses an EAS dev build (`eas build --profile development`, which needs `expo-dev-client`) or a local prebuild. The runbook is in the README; store work left is in `docs/store-checklist.md`. Unit tests mock these modules: `jest.setup.ts` stubs the `react-native-nitro-modules` bridge, and `react-native-mmkv` then serves its own in-memory mock under Jest; `react-native-worklets` (under Reanimated) is swapped for the mock it ships.
@@ -59,5 +63,5 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 ## Setup and CI
 
 - `pnpm-workspace.yaml` denies `unrs-resolver`'s install script explicitly (`allowBuilds: false`, read by pnpm 10.33 and 11; `ignoredBuiltDependencies` kept for older pnpm 10 builds), so installs stay clean under both majors.
-- `.github/workflows/ci.yml` runs lint, `format:check`, typecheck, Jest (100% coverage) and `pnpm audit --audit-level=high`. Every `pnpm-workspace.yaml` override carries its advisory and drop condition inline.
+- `.github/workflows/ci.yml` runs lint, `format:check`, typecheck, Jest (100% coverage) and `pnpm audit --audit-level=high`. Its `play` job exports the web build, uploads it as the `web-preview` artifact and plays it. Every `pnpm-workspace.yaml` override carries its advisory and drop condition inline.
 - Dependabot skips the packages the Expo SDK pins, patches included (security updates still come). Pick up SDK patches by hand: `pnpm update <name>` for ones inside the pinned range, and `pnpm exec expo install --check` for ranges that moved, then `pnpm add` the versions it names. That check needs `api.expo.dev`: with `EXPO_OFFLINE=1` it compares only against the version map inside the installed `expo`, so "up to date" can miss newer patches.
