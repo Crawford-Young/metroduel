@@ -7,6 +7,7 @@ import { BpmPicker } from '@/components/match/bpm-picker'
 import { MatchStage } from '@/components/match/match-stage'
 import { TapPad } from '@/components/match/tap-pad'
 import { AppText } from '@/components/ui/text'
+import { useAnnouncement } from '@/hooks/useAnnouncement'
 import { useAppLeave } from '@/hooks/useAppLeave'
 import {
   useTapTempo,
@@ -21,6 +22,7 @@ import type { DuelMode } from '@/lib/duel/types'
 const PLAYBACK_BEATS = 8
 const MAX_REPLAYS = 1
 const MS_PER_MINUTE = 60_000
+const SILENT_NOTE = 'No sound played. Check that Sound is on in Settings.'
 
 export interface HumanTurnProps {
   readonly player: string
@@ -57,6 +59,9 @@ export function HumanTurn({
   const [guess, setGuess] = useState(DEFAULT_GUESS)
   const [playsLeft, setPlaysLeft] = useState(MAX_REPLAYS + 1)
   const [playing, setPlaying] = useState(false)
+  /** The last listen made no sound. */
+  const [silent, setSilent] = useState(false)
+  useAnnouncement(silent ? SILENT_NOTE : null)
 
   const tapTempo = useTapTempoImpl({
     requiredTaps: BEATS,
@@ -84,9 +89,14 @@ export function HumanTurn({
 
   const listen = async (): Promise<void> => {
     setPlaying(true)
-    // A listen that made no sound isn't spent.
-    if (await playback.play(target, PLAYBACK_BEATS)) setPlaysLeft((n) => n - 1)
-    else setPlaying(false)
+    setSilent(false)
+    if (await playback.play(target, PLAYBACK_BEATS)) {
+      setPlaysLeft((n) => n - 1)
+      return
+    }
+    // A listen that made no sound isn't spent, but says so.
+    setPlaying(false)
+    setSilent(true)
   }
 
   if (!revealed) {
@@ -162,6 +172,15 @@ export function HumanTurn({
           dimmed={playsLeft <= 0}
           onPress={() => void listen()}
         />
+        {silent ? (
+          <AppText
+            variant="muted"
+            accessibilityLiveRegion="polite"
+            className="text-center"
+          >
+            {SILENT_NOTE}
+          </AppText>
+        ) : null}
         <BpmPicker value={guess} onChange={setGuess} />
         <ArmedButton label="Submit" onPress={() => onSubmit(guess)} />
       </View>

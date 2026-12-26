@@ -90,9 +90,13 @@ export function Choice({
       onPress={onSelect}
       className={`${minTarget(className)} justify-center self-stretch border-2 active:opacity-80 ${SHAPES[variant]} ${
         selected ? SELECTED : UNSELECTED
-      } ${disabled ? 'opacity-60' : ''} ${className}`}
+      } ${className}`}
     >
-      <AppText variant="heading" className={pill ? 'text-center' : ''}>
+      {/* Only the title fades: the hint says why, so it must stay readable. */}
+      <AppText
+        variant="heading"
+        className={`${pill ? 'text-center' : ''} ${disabled ? 'opacity-60' : ''}`}
+      >
         {title}
       </AppText>
       {hint && !pill ? <AppText variant="muted">{hint}</AppText> : null}
