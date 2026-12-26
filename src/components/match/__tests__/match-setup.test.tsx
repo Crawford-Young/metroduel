@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native'
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native'
 import type { TextStyle } from 'react-native'
 
 import { MatchScreen } from '@/components/match/match-screen'
@@ -387,6 +392,24 @@ describe('MatchSetup layout', () => {
     await setFontScale(3)
     expect(pill().flexBasis).toBe('100%')
     expect(row().flexWrap).toBe('wrap')
+  })
+
+  it('keeps Start match on screen below the choices, or after them at accessibility text sizes', async () => {
+    await setFontScale(1)
+    await render(
+      <MatchSetup
+        stats={emptyStats()}
+        onStart={jest.fn()}
+        onBack={jest.fn()}
+      />,
+    )
+    const scrolled = within(screen.getByTestId('setup-scroll'))
+    const start = { name: 'Start match' }
+
+    expect(screen.getByRole('button', start)).toBeOnTheScreen()
+    expect(scrolled.queryByRole('button', start)).toBeNull()
+    await setFontScale(3)
+    expect(scrolled.getByRole('button', start)).toBeOnTheScreen()
   })
 
   it('runs Start match across the full width', async () => {

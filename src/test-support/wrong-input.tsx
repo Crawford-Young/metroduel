@@ -16,6 +16,7 @@ import {
 } from 'expo-router/testing-library'
 import { AppState, type AppStateStatus } from 'react-native'
 
+import NotFoundRoute from '@/app/+not-found'
 import RootLayout from '@/app/_layout'
 import HomeScreen from '@/app/index'
 import MatchRoute from '@/app/match'
@@ -231,6 +232,7 @@ export async function launch(initialUrl = '/'): Promise<void> {
       match: MatchRoute,
       stats: StatsRoute,
       settings: SettingsRoute,
+      '+not-found': NotFoundRoute,
     },
     { initialUrl },
   )

@@ -74,6 +74,25 @@ describe('Choice height', () => {
 })
 
 describe('Choice hint', () => {
+  setUpNativeStyles('components/ui/choice.tsx')
+
+  it('stays readable on a disabled card, whose title alone fades', async () => {
+    await render(
+      <Choice
+        title="Maestro"
+        hint="Locked"
+        selected={false}
+        disabled
+        onSelect={jest.fn()}
+      />,
+    )
+
+    // A fade on the card would reach every word in it.
+    expect(styleOf(screen.getByRole('radio')).opacity).toBeUndefined()
+    expect(styleOf(screen.getByText('Locked')).opacity).toBeUndefined()
+    expect(styleOf(screen.getByText('Maestro')).opacity).toBeCloseTo(0.6)
+  })
+
   it('is shown on a card', async () => {
     await render(
       <Choice title="Tap" hint="Tap along." selected onSelect={jest.fn()} />,

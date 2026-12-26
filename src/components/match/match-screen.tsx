@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 
 import { AiTurn } from '@/components/match/ai-turn'
 import { HumanTurn } from '@/components/match/human-turn'
@@ -79,16 +79,14 @@ export function MatchScreen({
 
   if (config === null) {
     return (
-      <ScrollView contentContainerClassName="grow">
-        <MatchSetup
-          stats={stats}
-          onStart={(picked) => {
-            onStart()
-            setConfig(picked)
-          }}
-          onBack={services.onExit}
-        />
-      </ScrollView>
+      <MatchSetup
+        stats={stats}
+        onStart={(picked) => {
+          onStart()
+          setConfig(picked)
+        }}
+        onBack={services.onExit}
+      />
     )
   }
   return <MatchPlay config={config} rng={rng} {...services} />

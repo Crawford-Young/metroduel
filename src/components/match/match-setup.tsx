@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 
 import { Button } from '@/components/ui/button'
 import { Choice, ChoiceGroup } from '@/components/ui/choice'
@@ -66,16 +66,36 @@ export function MatchSetup({
   const [mode, setMode] = useState<DuelMode>('tap')
   const [solo, setSolo] = useState(true)
   const [tier, setTier] = useState<AiTier>(() => highestUnlockedTier(stats))
-  const tierCard = `${TIER_CARD} ${useLargeText() ? 'basis-full' : 'basis-[40%]'}`
+  const largeText = useLargeText()
+  const tierCard = `${TIER_CARD} ${largeText ? 'basis-full' : 'basis-[40%]'}`
   // Rookie is always open, so a locked tier always has one below it.
   const nextLocked = AI_TIERS.findIndex((t) => !isTierUnlocked(stats, t))
 
-  return (
-    <View className="w-full grow">
-      <PageHeader title="New match" onBack={onBack} />
+  const start = (
+    <View className="w-full max-w-[480px] gap-3 self-center px-6 pb-8 pt-3">
+      <AppText variant="label" className="text-center">
+        First to 0 HP
+      </AppText>
+      <Button
+        label="Start match"
+        className="w-full px-6 py-4"
+        onPress={() => onStart({ mode, opponent: solo ? tier : 'hotseat' })}
+      />
+    </View>
+  )
 
-      <View className="w-full max-w-[480px] grow justify-between gap-8 self-center px-6 pb-8 pt-6">
-        <View className="gap-7">
+  // Start stays in view on a phone too short for every choice. At large text it
+  // scrolls after them: pinned, it would leave no room to read them.
+  return (
+    <View className="flex-1">
+      <ScrollView
+        testID="setup-scroll"
+        className="flex-1"
+        contentContainerClassName="grow"
+      >
+        <PageHeader title="New match" onBack={onBack} />
+
+        <View className="w-full max-w-[480px] grow gap-7 self-center px-6 pb-5 pt-6">
           <PillGroup
             label="Game mode"
             options={MODES}
@@ -121,7 +141,7 @@ export function MatchSetup({
                   )
                 })}
               </ChoiceGroup>
-              {/* Here rather than on the cards, which are dimmed while locked. */}
+              {/* Here rather than on the cards, which hold one word each. */}
               {nextLocked > 0 ? (
                 <AppText variant="muted">
                   {`Beat ${AI_TIER_LABELS[AI_TIERS[nextLocked - 1]]} to unlock ${AI_TIER_LABELS[AI_TIERS[nextLocked]]}.`}
@@ -130,18 +150,9 @@ export function MatchSetup({
             </View>
           ) : null}
         </View>
-
-        <View className="gap-3">
-          <AppText variant="label" className="text-center">
-            First to 0 HP
-          </AppText>
-          <Button
-            label="Start match"
-            className="w-full px-6 py-4"
-            onPress={() => onStart({ mode, opponent: solo ? tier : 'hotseat' })}
-          />
-        </View>
-      </View>
+        {largeText ? start : null}
+      </ScrollView>
+      {largeText ? null : start}
     </View>
   )
 }

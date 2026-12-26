@@ -435,6 +435,28 @@ describe('HumanTurn — guess mode', () => {
     expect(screen.getByRole('button', { name: 'Listen' })).toBeEnabled()
   })
 
+  it('says so when a listen made no sound, until one is heard', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
+      .mockImplementation(() => undefined)
+    const note = 'No sound played. Check that Sound is on in Settings.'
+    const playback = fakePlayback()
+    playback.play.mockResolvedValueOnce(false)
+    await renderGuess(playback)
+    expect(screen.queryByText(note)).toBeNull()
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Listen' }))
+    expect(screen.getByText(note)).toHaveProp(
+      'accessibilityLiveRegion',
+      'polite',
+    )
+    expect(announce).toHaveBeenCalledWith(note, { queue: true })
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Listen' }))
+    expect(screen.queryByText(note)).toBeNull()
+    announce.mockRestore()
+  })
+
   it('brings Listen back even if play() never answers', async () => {
     const playback = fakePlayback()
     playback.play.mockReturnValue(new Promise(() => undefined))
