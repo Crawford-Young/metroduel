@@ -439,7 +439,7 @@ describe('HumanTurn — guess mode', () => {
     const announce = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions')
       .mockImplementation(() => undefined)
-    const note = 'No sound played. Check that Sound is on in Settings.'
+    const note = 'No sound played. Check Sound in Settings.'
     const playback = fakePlayback()
     playback.play.mockResolvedValueOnce(false)
     await renderGuess(playback)
