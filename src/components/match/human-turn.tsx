@@ -22,7 +22,7 @@ import type { DuelMode } from '@/lib/duel/types'
 const PLAYBACK_BEATS = 8
 const MAX_REPLAYS = 1
 const MS_PER_MINUTE = 60_000
-const SILENT_NOTE = 'No sound played. Check that Sound is on in Settings.'
+const SILENT_NOTE = 'No sound played. Check Sound in Settings.'
 
 export interface HumanTurnProps {
   readonly player: string
