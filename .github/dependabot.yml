@@ -28,6 +28,13 @@ updates:
             'version-update:semver-minor',
             'version-update:semver-patch',
           ]
+      - dependency-name: babel-preset-expo
+        update-types:
+          [
+            'version-update:semver-major',
+            'version-update:semver-minor',
+            'version-update:semver-patch',
+          ]
       - dependency-name: eslint-config-expo
         update-types:
           [
@@ -105,6 +112,17 @@ updates:
             'version-update:semver-minor',
             'version-update:semver-patch',
           ]
+      # Its patch (patches/) fits one version, and pnpm refuses to install without it.
+      - dependency-name: react-native-audio-api
+        update-types:
+          [
+            'version-update:semver-major',
+            'version-update:semver-minor',
+            'version-update:semver-patch',
+          ]
+      # Expo and NativeWind are built on Babel 7.
+      - dependency-name: '@babel/plugin-transform-react-jsx'
+        update-types: ['version-update:semver-major']
       # NativeWind 4 needs Tailwind 3.
       - dependency-name: tailwindcss
         update-types: ['version-update:semver-major']
