@@ -6,7 +6,9 @@ import {
   AudioManager,
   type ContextState,
 } from 'react-native-audio-api'
+import { useClickVoice } from '@/hooks/useClickVoice'
 import { useTempoPlayback } from '@/hooks/useTempoPlayback'
+import { CLICK_VOICES } from '@/lib/audio/voices'
 import {
   CLICK_AUDIO_SESSION,
   resetClickSessionForTests,
@@ -498,5 +500,45 @@ describe('useTempoPlayback', () => {
       expect(mockCtx.resume).not.toHaveBeenCalled()
       expect(mockCtx.createOscillator).not.toHaveBeenCalled()
     })
+  })
+})
+
+// The click-choice build swaps the sound; every other build keeps today's.
+describe('the chosen click voice', () => {
+  afterEach(() => {
+    useClickVoice.setState(useClickVoice.getInitialState(), true)
+    jest.restoreAllMocks()
+  })
+
+  it('is today’s until one is picked', () => {
+    expect(useClickVoice.getState().voice).toBe('today')
+  })
+
+  it('schedules every beat, the first accented', async () => {
+    const schedule = jest
+      .spyOn(CLICK_VOICES.beep, 'schedule')
+      .mockImplementation(() => undefined)
+    const { result } = await renderHook(() => useTempoPlayback())
+    useClickVoice.getState().pick('beep')
+    await act(() => result.current.play(120, 3))
+    expect(schedule.mock.calls).toEqual([
+      [mockCtx, 0, true],
+      [mockCtx, 0.5, false],
+      [mockCtx, 1, false],
+    ])
+    expect(mockCtx.createOscillator).not.toHaveBeenCalled()
+  })
+
+  it('counts a longer voice as cut off until its own end', async () => {
+    jest
+      .spyOn(CLICK_VOICES.beep, 'schedule')
+      .mockImplementation(() => undefined)
+    useClickVoice.getState().pick('beep')
+    const { result } = await renderHook(() => useTempoPlayback())
+    await act(() => result.current.play(120, 1))
+    // Past today's 50 ms, still inside the beep.
+    mockCurrentTime = (0.05 + CLICK_VOICES.beep.durationSec) / 2
+    await act(() => result.current.play(120, 1))
+    expect(mockCtx.close).toHaveBeenCalledTimes(1)
   })
 })

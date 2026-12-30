@@ -9,8 +9,11 @@ import {
 } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useRef } from 'react'
+import { View } from 'react-native'
 
+import { ClickChoices } from '@/components/audio/click-choices'
 import { useAppColorScheme } from '@/hooks/useAppColorScheme'
+import { useMatchPlayback } from '@/hooks/useMatchPlayback'
 import { appAds } from '@/lib/ads/app-ads'
 
 export default function RootLayout(): React.JSX.Element {
@@ -30,9 +33,19 @@ export default function RootLayout(): React.JSX.Element {
     void appAds.start()
   }, [onMenu])
 
+  const stack = <Stack screenOptions={{ headerShown: false }} />
+
   return (
     <ThemeProvider value={dark ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }} />
+      {/* `pnpm build:clicks` only: a row for trying the click voices. */}
+      {process.env.EXPO_PUBLIC_CLICK_CHOICES === '1' ? (
+        <View className="flex-1 bg-background dark:bg-background-dark">
+          <ClickChoices useTempoPlaybackImpl={useMatchPlayback} />
+          <View className="flex-1">{stack}</View>
+        </View>
+      ) : (
+        stack
+      )}
       <StatusBar style={dark ? 'light' : 'dark'} />
     </ThemeProvider>
   )

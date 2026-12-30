@@ -4,12 +4,13 @@
 import { useCallback, useEffect, useRef } from 'react'
 // Divergence: AudioContext comes from react-native-audio-api, not the DOM global.
 import { AudioContext } from 'react-native-audio-api'
-import { CLICK_DURATION_SEC, scheduleClick } from '@/lib/audio/click'
+import { useClickVoice } from '@/hooks/useClickVoice'
 import {
   acquireClickSession,
   releaseClickSession,
   whenClickSessionReady,
 } from '@/lib/audio/session'
+import { CLICK_VOICES } from '@/lib/audio/voices'
 
 export interface TempoPlayback {
   /**
@@ -115,10 +116,12 @@ export function useTempoPlayback(): TempoPlayback {
       // can't shift the later beats.
       const start = ctx.currentTime
       const interval = 60 / bpm
+      // Divergence: the click-choice build can swap the sound (today's otherwise).
+      const voice = CLICK_VOICES[useClickVoice.getState().voice]
       for (let i = 0; i < beats; i++) {
-        scheduleClick(ctx, start + i * interval, i === 0)
+        voice.schedule(ctx, start + i * interval, i === 0)
       }
-      clicksEndRef.current = start + (beats - 1) * interval + CLICK_DURATION_SEC
+      clicksEndRef.current = start + (beats - 1) * interval + voice.durationSec
       return true
     },
     [],

@@ -1,15 +1,18 @@
 // Packs the web export in dist/ (`pnpm build:web`) into one HTML file that plays from disk:
 // `pnpm build:play`. It fails, rather than guess, when the export stops looking as expected.
+// Given a folder and a file name (tools/clicks/build.mjs does), it packs that export into that
+// file in dist-play/ and leaves the rest of dist-play/ alone.
 import { Buffer } from 'node:buffer'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-const DIST = join(ROOT, 'dist')
+const [exported, name] = process.argv.slice(2)
+const DIST = resolve(ROOT, exported ?? 'dist')
 const OUT_DIR = join(ROOT, 'dist-play')
-const OUT = join(OUT_DIR, 'metroduel.html')
+const OUT = join(OUT_DIR, name ?? 'metroduel.html')
 
 function check(truth, message) {
   if (!truth) throw new Error(`build:play: ${message}`)
@@ -94,8 +97,9 @@ ${await readFile(join(ROOT, 'tools/play/unpack.js'), 'utf8')}</script>
 </html>
 `
 
-await rm(OUT_DIR, { recursive: true, force: true })
-await mkdir(OUT_DIR)
+// A normal build leaves nothing but itself there.
+if (!name) await rm(OUT_DIR, { recursive: true, force: true })
+await mkdir(OUT_DIR, { recursive: true })
 await writeFile(OUT, html)
 
 const megabytes = (bytes) => (bytes / 1e6).toFixed(2)

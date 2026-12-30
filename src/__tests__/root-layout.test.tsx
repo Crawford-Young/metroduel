@@ -1,8 +1,14 @@
-import { act, renderRouter, screen } from 'expo-router/testing-library'
+import {
+  act,
+  fireEvent,
+  renderRouter,
+  screen,
+} from 'expo-router/testing-library'
 import { router, useTheme } from 'expo-router'
 import { Text } from 'react-native'
 
 import RootLayout from '@/app/_layout'
+import { useClickVoice } from '@/hooks/useClickVoice'
 import { appAds } from '@/lib/ads/app-ads'
 import { reportScheme } from '@/test-support/appearance'
 
@@ -12,8 +18,15 @@ jest.mock('react-native/Libraries/Utilities/Appearance', () =>
   jest.requireActual('@/test-support/appearance'),
 )
 
+const mockPlay = jest.fn(async () => true)
+jest.mock('@/hooks/useMatchPlayback', () => ({
+  useMatchPlayback: () => ({ play: mockPlay }),
+}))
+
 // renderRouter switches to fake timers.
 afterEach(() => {
+  delete process.env.EXPO_PUBLIC_CLICK_CHOICES
+  useClickVoice.setState(useClickVoice.getInitialState(), true)
   jest.restoreAllMocks()
   jest.useRealTimers()
 })
@@ -77,5 +90,22 @@ describe('root layout', () => {
 
     expect(screen.getByText('settings')).toBeOnTheScreen()
     expect(start).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws no click switch in a normal build', async () => {
+    await renderLayout()
+
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Wood block' })).toBeNull()
+    expect(useClickVoice.getState().voice).toBe('today')
+  })
+
+  it('draws the switch above the app in a click-choice build', async () => {
+    process.env.EXPO_PUBLIC_CLICK_CHOICES = '1'
+    await renderLayout()
+
+    expect(screen.getByText(/theme/)).toBeOnTheScreen()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Soft tick' }))
+    expect(useClickVoice.getState().voice).toBe('tick')
   })
 })
