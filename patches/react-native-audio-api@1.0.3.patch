@@ -1,8 +1,8 @@
 diff --git a/ios/audioapi/ios/system/AudioEngine.h b/ios/audioapi/ios/system/AudioEngine.h
-index c004d11c9e63201254cd8fa91f25b59f8fe7ddca..bded980964a35dfe89d9e56ac6c4f012cdffc75c 100644
+index bef1dd6383f960a59d6066e4493ee072654a4ae0..00361399c77e1c550da58d1c4f5fb90c0904b4a5 100644
 --- a/ios/audioapi/ios/system/AudioEngine.h
 +++ b/ios/audioapi/ios/system/AudioEngine.h
-@@ -32,7 +32,7 @@ typedef void (^OnOutputRecoveryFailedBlock)(void);
+@@ -33,7 +33,7 @@ typedef void (^OnOutputRecoveryFailedBlock)(void);
  @property (nonatomic, strong) AVAudioEngine *audioEngine;
  @property (nonatomic, strong) NSMutableDictionary *sourceNodes;
  @property (nonatomic, strong) NSMutableDictionary *sourceFormats;
@@ -12,10 +12,10 @@ index c004d11c9e63201254cd8fa91f25b59f8fe7ddca..bded980964a35dfe89d9e56ac6c4f012
  @property (nonatomic, assign) BOOL graphNeedsRebuild;
  @property (nonatomic, assign) BOOL sessionDeactivationInvalidatedGraph;
 diff --git a/ios/audioapi/ios/system/AudioEngine.mm b/ios/audioapi/ios/system/AudioEngine.mm
-index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a74d578f20 100644
+index 850aab76c5ca8b3ecffc52d5f3f283b243a83f6f..6ed003ecb132895482ca1aeaa49249f071839b8c 100644
 --- a/ios/audioapi/ios/system/AudioEngine.mm
 +++ b/ios/audioapi/ios/system/AudioEngine.mm
-@@ -121,7 +121,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -126,7 +126,7 @@ static AudioEngine *_sharedInstance = nil;
    self.audioEngine = nil;
    self.sourceNodes = [[NSMutableDictionary alloc] init];
    self.sourceFormats = [[NSMutableDictionary alloc] init];
@@ -24,7 +24,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
    self.graphNeedsRebuild = hadGraph;
    _voiceProcessingApplied = NO;
  
-@@ -140,7 +140,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -145,7 +145,7 @@ static AudioEngine *_sharedInstance = nil;
    if (self = [super init]) {
      self.state = AudioEngineState::AudioEngineStateIdle;
      self.audioEngine = nil;
@@ -33,7 +33,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
      self.graphNeedsRebuild = false;
      self.sessionDeactivationInvalidatedGraph = false;
  
-@@ -168,7 +168,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -173,7 +173,7 @@ static AudioEngine *_sharedInstance = nil;
    self.sourceNodes = nil;
    self.sourceFormats = nil;
    self.inputRegistration = nil;
@@ -42,7 +42,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
    self.graphNeedsRebuild = false;
    self.sessionDeactivationInvalidatedGraph = false;
  
-@@ -224,23 +224,8 @@ static AudioEngine *_sharedInstance = nil;
+@@ -229,23 +229,8 @@ static AudioEngine *_sharedInstance = nil;
  /// @brief The input node's current output format, or nil when unusable. Lock held.
  - (AVAudioFormat *)liveInputFormat
  {
@@ -68,7 +68,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
  }
  
  - (AVAudioFormat *)currentInputConnectionFormat
-@@ -256,42 +241,8 @@ static AudioEngine *_sharedInstance = nil;
+@@ -261,42 +246,8 @@ static AudioEngine *_sharedInstance = nil;
  
  - (BOOL)materializeInputNodeIfNeeded
  {
@@ -113,7 +113,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
  }
  
  /// @brief Connects the main mixer to the output in the input's format.
-@@ -311,42 +262,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -316,42 +267,7 @@ static AudioEngine *_sharedInstance = nil;
  // so this has to run before the input connection format is read.
  - (void)applyVoiceProcessing
  {
@@ -157,7 +157,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
  }
  
  - (void)materializeTrackedNodesIfNeeded
-@@ -401,7 +317,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -406,7 +322,7 @@ static AudioEngine *_sharedInstance = nil;
    [self.sourceNodes removeObjectForKey:sourceNodeId];
    [self.sourceFormats removeObjectForKey:sourceNodeId];
  
@@ -166,7 +166,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
        self.state != AudioEngineState::AudioEngineStateInterrupted) {
      [self releaseSuspendedInput];
    }
-@@ -418,7 +334,7 @@ static AudioEngine *_sharedInstance = nil;
+@@ -423,7 +339,7 @@ static AudioEngine *_sharedInstance = nil;
    std::scoped_lock lock(_engineLock);
    [self createAudioEngineIfNeeded];
  
@@ -175,7 +175,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
      [self resetInputNode];
    }
  
-@@ -433,16 +349,16 @@ static AudioEngine *_sharedInstance = nil;
+@@ -438,16 +354,16 @@ static AudioEngine *_sharedInstance = nil;
  
  - (void)resetInputNode
  {
@@ -196,7 +196,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
  
    if (![self hasTrackedGraph]) {
      self.graphNeedsRebuild = false;
-@@ -611,7 +527,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
+@@ -616,7 +532,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
    [self stopEngine];
    [self rebuildAudioEngine];
  
@@ -205,7 +205,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
      NSLog(
          @"Error while materializing the audio input node after interruption: missing live input format");
      self.state = AudioEngineState::AudioEngineStateInterrupted;
-@@ -767,7 +683,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
+@@ -772,7 +688,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
    // Never rebuilds; callers check `mustRebuildBeforeStart` first.
    [self materializeTrackedNodesIfNeeded];
  
@@ -214,7 +214,7 @@ index 8877f56b2e0258cecc4ab456f3a4616ada6dc0f8..e363e809549e1e261e3982b4612963a7
      NSLog(@"Error while materializing the audio input node: missing live input format");
      return false;
    }
-@@ -875,7 +791,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
+@@ -880,7 +796,7 @@ shouldEngineResumeAfterInterruption(BOOL shouldPlaybackResume, BOOL hasInput, BO
  
      if (self.inputRegistration.suspended) {
        self.inputRegistration.suspended = NO;

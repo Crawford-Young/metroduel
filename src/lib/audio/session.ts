@@ -9,7 +9,7 @@ import { AudioManager, type IOSSystemOptions } from 'react-native-audio-api'
  * notifyOthersOnDeactivation lets the paused app resume. To keep the
  * player's music under the clicks instead, add options: ['mixWithOthers'].
  *
- * Every key is explicit. react-native-audio-api 1.0.2 on iOS maps a missing
+ * Every key is explicit. react-native-audio-api 1.0.3 on iOS maps a missing
  * mode or category to nil rather than to its default.
  */
 export const CLICK_AUDIO_SESSION: IOSSystemOptions = {
@@ -24,13 +24,13 @@ export const CLICK_AUDIO_SESSION: IOSSystemOptions = {
  * Each click player holds a claim while it has an audio context open; the
  * first claim applies the policy and the last release deactivates the
  * session. Closing a context never deactivates it (react-native-audio-api
- * 1.0.2), so without the last release other apps would stay paused.
+ * 1.0.3), so without the last release other apps would stay paused.
  */
 let holders = 0
 
 /*
  * The deactivation still running natively, if any. react-native-audio-api
- * 1.0.2 runs it on a concurrent queue and pauses the shared engine when it
+ * 1.0.3 runs it on a concurrent queue and pauses the shared engine when it
  * completes, so audio started meanwhile would go mute. Its promise settles
  * after that pause. Activating again would not help: it runs on the same
  * concurrent queue, in no fixed order, and does not restart a paused engine.

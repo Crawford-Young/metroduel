@@ -27,7 +27,7 @@ patchedDependencies:
   # after an update pnpm stops with ERR_PNPM_UNUSED_PATCH, so redo the patch (`pnpm patch`) or drop
   # it if the library can build without recording by then. .github/workflows/ios-build.yml checks
   # the built app either way.
-  react-native-audio-api@1.0.2: patches/react-native-audio-api@1.0.2.patch
+  react-native-audio-api@1.0.3: patches/react-native-audio-api@1.0.3.patch
 
 # unrs-resolver's install script only fetches an optional native fallback; the
 # prebuilt binary ships in its platform package. Denied explicitly so pnpm 10
