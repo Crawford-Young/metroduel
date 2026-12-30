@@ -104,7 +104,7 @@ describe('click session ownership', () => {
   })
 })
 
-// #49: react-native-audio-api 1.0.2 pauses the shared engine when a
+// #49: react-native-audio-api 1.0.3 pauses the shared engine when a
 // deactivation completes, so nothing may start while one is pending.
 describe('whenClickSessionReady', () => {
   /** Holds the next deactivation open until the test settles it. */

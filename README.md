@@ -179,7 +179,7 @@ Build again after any change to a native dependency, `app.json` or `app.config.j
 2. Raise `version` in `app.json`.
 3. `eas build --profile production --platform ios`
 4. `eas submit --profile production --platform ios` sends the build to TestFlight.
-5. Read Apple's email about the upload. Apple rejects a build that contains microphone code without an `NSMicrophoneUsageDescription` (ITMS-90683). The game never records, so `patches/react-native-audio-api@1.0.2.patch` leaves that code out, and the iOS build workflow checks the result. Apple's own scan runs only on a real upload, so the first one is the real test. If Apple still objects, find the library the code comes from and leave it out there too, rather than ask players for the microphone.
+5. Read Apple's email about the upload. Apple rejects a build that contains microphone code without an `NSMicrophoneUsageDescription` (ITMS-90683). The game never records, so `patches/react-native-audio-api@1.0.3.patch` leaves that code out, and the iOS build workflow checks the result. Apple's own scan runs only on a real upload, so the first one is the real test. If Apple still objects, find the library the code comes from and leave it out there too, rather than ask players for the microphone.
 6. Test the TestFlight build on a phone, then send it for review from App Store Connect.
 
 What the App Store listing still needs is in [`docs/store-checklist.md`](./docs/store-checklist.md). Drafts of the [privacy policy](./docs/privacy-policy.md) and [support page](./docs/support.md) are next to it.
