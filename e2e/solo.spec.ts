@@ -1,10 +1,10 @@
-import type { Page } from '@playwright/test'
-
 import {
   button,
   dialGuess,
   expectStats,
+  hearTempo,
   leaveEndScreen,
+  listenIn,
   option,
   playToTheEnd,
   readTarget,
@@ -14,7 +14,6 @@ import {
 import { expect, test } from './test'
 
 const FIRST_GUESS = 120
-const CLICKS = 8
 
 test('Tap: beating Rookie unlocks Regular, and both outlive a reload', async ({
   page,
@@ -68,37 +67,6 @@ test('Tap: beating Rookie unlocks Regular, and both outlive a reload', async ({
     page.getByRole('progressbar', { name: /^Regular AI health/ }),
   ).toHaveAttribute('aria-valuetext', '160 of 160 HP')
 })
-
-declare global {
-  interface Window {
-    /** When each click was scheduled, in seconds on the audio clock. */
-    clicks: number[]
-  }
-}
-
-/** Notes the start of every sound the page schedules. */
-async function listenIn(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    window.clicks = []
-    const { start } = OscillatorNode.prototype
-    OscillatorNode.prototype.start = function (when = 0): void {
-      window.clicks.push(when)
-      start.call(this, when)
-    }
-  })
-}
-
-/** Presses Listen and works out the tempo of the clicks it plays. */
-async function hearTempo(page: Page): Promise<number> {
-  await page.evaluate(() => {
-    window.clicks = []
-  })
-  await button(page, 'Listen').click()
-  await expect(button(page, 'Listen (1 left)')).toBeVisible()
-  await page.waitForFunction((n) => window.clicks.length === n, CLICKS)
-  const clicks = await page.evaluate(() => window.clicks)
-  return Math.round((60 * (CLICKS - 1)) / (clicks[CLICKS - 1] - clicks[0]))
-}
 
 test('Guess: a match won by ear reaches the end screen and the stats', async ({
   page,

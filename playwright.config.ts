@@ -3,7 +3,10 @@ import { defineConfig } from '@playwright/test'
 const PORT = 4173
 const URL = `http://localhost:${PORT}`
 
+const ONE_FILE = 'one-file.spec.ts'
+
 // Plays the exported web build in dist/ (`pnpm build:web`), never the dev server.
+// The one-file project opens dist-play/ from disk (`pnpm build:play`).
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
@@ -20,6 +23,10 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'web', testIgnore: ONE_FILE },
+    { name: 'one-file', testMatch: ONE_FILE },
+  ],
   webServer: {
     command: `pnpm exec expo serve --port ${PORT}`,
     url: URL,
