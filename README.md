@@ -52,7 +52,8 @@ pnpm start        # Metro dev server (needs a dev build on device for native mod
 | `pnpm ios` / `pnpm android`         | Start with the native platform target                            |
 | `pnpm web`                          | Start for the browser (previews only; no ads SDK on web)         |
 | `pnpm build:web`                    | Export the web build to `dist/`                                  |
-| `pnpm e2e`                          | Play whole matches on that build in Chromium (Playwright)        |
+| `pnpm build:play`                   | Pack that build into one file, `dist-play/metroduel.html`        |
+| `pnpm e2e`                          | Play whole matches on both builds in Chromium (Playwright)       |
 | `pnpm test`                         | Jest + RNTL with coverage (100% on `src/lib/**`, `src/hooks/**`) |
 | `pnpm typecheck`                    | `tsc --noEmit`                                                   |
 | `pnpm lint`                         | ESLint (expo flat config + strict TS)                            |
@@ -101,11 +102,11 @@ src/
 ## Testing
 
 - **Unit and screen tests:** `pnpm test` (Jest + React Native Testing Library). Screen components get their native hooks and singletons as props, so their tests load no native module.
-- **Whole matches in a browser:** Playwright specs in `e2e/` play the exported web build from the menu to the end screen: solo in both game modes, hot-seat, leaving early, and stats and settings after a reload. An error the app logs or throws while a test plays fails it.
+- **Whole matches in a browser:** Playwright specs in `e2e/` play the exported web build from the menu to the end screen: solo in both game modes, hot-seat, leaving early, and stats and settings after a reload. An error the app logs or throws while a test plays fails it. `e2e/one-file.spec.ts` plays the one-file build from disk with the network cut off.
 
   ```sh
   pnpm exec playwright install chromium   # once, and after a Playwright update
-  pnpm build:web                          # again after every change to the app
+  pnpm build:web && pnpm build:play       # again after every change to the app
   pnpm e2e
   ```
 
@@ -126,7 +127,13 @@ src/
 
 ## Try it in a browser
 
-Every CI run attaches the web build to its summary page as the `web-preview` artifact. Download it (GitHub asks you to sign in), unzip it into a folder called `web-preview`, and from the folder that holds it run this on Windows, macOS or Linux:
+**The easy way: one file.** Every CI run attaches `metroduel-play` to its summary page. Download it (GitHub asks you to sign in), unzip it, and double-click `metroduel.html`. It opens in Chrome or Edge and plays with no internet and nothing to install. To make the file yourself:
+
+```sh
+pnpm build:web && pnpm build:play   # writes dist-play/metroduel.html
+```
+
+**As a website.** Every CI run attaches the web build to its summary page as the `web-preview` artifact. Download it (GitHub asks you to sign in), unzip it into a folder called `web-preview`, and from the folder that holds it run this on Windows, macOS or Linux:
 
 ```sh
 pnpm dlx serve web-preview
@@ -179,4 +186,4 @@ What the App Store listing still needs is in [`docs/store-checklist.md`](./docs/
 
 ## Notes
 
-- CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck, Jest at 100% coverage and `pnpm audit --audit-level=high` on every pull request and push to `main`. A second job exports the web build, uploads it as `web-preview` and plays it with `pnpm e2e`; if a test fails, the Playwright report is attached too. Dependabot opens grouped weekly updates.
+- CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck, Jest at 100% coverage and `pnpm audit --audit-level=high` on every pull request and push to `main`. A second job exports the web build, uploads it as `web-preview`, packs it into `metroduel-play` and plays both with `pnpm e2e`; if a test fails, the Playwright report is attached too. Dependabot opens grouped weekly updates.

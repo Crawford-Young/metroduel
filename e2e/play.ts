@@ -1,17 +1,28 @@
 // Plays the game through its own screens, as a player would.
-import type { Locator, Page } from '@playwright/test'
+import type { Frame, Locator, Page } from '@playwright/test'
 
 import { expect } from './test'
 
 const TAPS = 4
+const CLICKS = 8
 const MS_PER_MINUTE = 60_000
 /** A target of the round being tapped, spoken as "120 BPM". */
 const TARGET_LABEL = /^\d+ BPM$/
 
-export const button = (page: Page, name: string): Locator =>
+/** Where the game is drawn: the page itself, or a frame inside one. */
+export type Surface = Page | Frame
+
+declare global {
+  interface Window {
+    /** When each click was scheduled, in seconds on the audio clock. */
+    clicks: number[]
+  }
+}
+
+export const button = (page: Surface, name: string): Locator =>
   page.getByRole('button', { name, exact: true })
 
-export const option = (page: Page, name: string): Locator =>
+export const option = (page: Surface, name: string): Locator =>
   page.getByRole('radio', { name })
 
 export interface MatchChoice {
@@ -21,7 +32,7 @@ export interface MatchChoice {
 
 /** From the menu, through match setup, into round 1. */
 export async function startMatch(
-  page: Page,
+  page: Surface,
   { mode, opponent }: MatchChoice,
 ): Promise<void> {
   await page.getByTestId('menu-play').click()
@@ -57,9 +68,33 @@ export async function tapTempo(page: Page, bpm: number): Promise<void> {
   await page.clock.resume()
 }
 
+/** Notes the start of every sound the page schedules. */
+export async function listenIn(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.clicks = []
+    const { start } = OscillatorNode.prototype
+    OscillatorNode.prototype.start = function (when = 0): void {
+      window.clicks.push(when)
+      start.call(this, when)
+    }
+  })
+}
+
+/** Presses Listen and works out the tempo of the clicks it plays. */
+export async function hearTempo(page: Surface): Promise<number> {
+  await page.evaluate(() => {
+    window.clicks = []
+  })
+  await button(page, 'Listen').click()
+  await expect(button(page, 'Listen (1 left)')).toBeVisible()
+  await page.waitForFunction((n) => window.clicks.length === n, CLICKS)
+  const clicks = await page.evaluate(() => window.clicks)
+  return Math.round((60 * (CLICKS - 1)) / (clicks[CLICKS - 1] - clicks[0]))
+}
+
 /** Dials the guess picker from `from` to `to`, by its own buttons. */
 export async function dialGuess(
-  page: Page,
+  page: Surface,
   { from, to }: { readonly from: number; readonly to: number },
 ): Promise<void> {
   const direction = to > from ? 'Raise' : 'Lower'
@@ -74,7 +109,7 @@ export async function dialGuess(
 
 /** Plays rounds until the end screen; returns how many it took. */
 export async function playToTheEnd(
-  page: Page,
+  page: Surface,
   playRound: () => Promise<void>,
 ): Promise<number> {
   const over = page.getByText('Match over')

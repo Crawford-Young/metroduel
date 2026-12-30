@@ -52,6 +52,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build:web": "expo export --platform web",
+    "build:play": "node tools/play/build.mjs",
     "e2e": "playwright test",
     "test": "jest --coverage",
     "test:watch": "jest --watch",

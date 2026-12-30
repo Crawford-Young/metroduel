@@ -5,6 +5,7 @@ export default [
   {
     ignores: [
       'dist/*',
+      'dist-play/*',
       'coverage/*',
       '.expo/*',
       'node_modules/*',
@@ -12,6 +13,8 @@ export default [
       'test-results/*',
     ],
   },
+  // Old JavaScript on purpose: it has to run on a browser too old for the app.
+  { files: ['tools/play/unpack.js'], rules: { 'no-var': 'off' } },
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {

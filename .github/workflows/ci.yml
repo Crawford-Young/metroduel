@@ -59,6 +59,13 @@ jobs:
           name: web-preview
           path: dist
           if-no-files-found: error
+      - name: Pack it into one file
+        run: pnpm build:play
+      - uses: actions/upload-artifact@v7
+        with:
+          name: metroduel-play
+          path: dist-play/metroduel.html
+          if-no-files-found: error
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Play whole matches

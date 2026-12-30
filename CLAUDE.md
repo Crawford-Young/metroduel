@@ -43,7 +43,8 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 ## Browser suite
 
 - State a browser must announce goes in `aria-*` props (`aria-checked`, `aria-valuenow`): React Native turns them into `accessibilityState` and `accessibilityValue`, which React Native Web ignores.
-- `e2e/` (Playwright, `pnpm e2e`) plays the static export in `dist/`, so run `pnpm build:web` after any app change or it tests the old build. Import `test` from `e2e/test.ts`, never from `@playwright/test`: it fails a test on any console error or uncaught error. `tapTempo` stops the page's clock between taps, which makes a tapped tempo exact on any machine; guess mode reads the tempo from the clicks Listen schedules. `@playwright/test` is pinned exactly, because each release expects its own browser build.
+- `e2e/` (Playwright, `pnpm e2e`) plays the static export in `dist/`, so run `pnpm build:web && pnpm build:play` after any app change or it tests the old build. Import `test` from `e2e/test.ts`, never from `@playwright/test`: it fails a test on any console error or uncaught error. `tapTempo` stops the page's clock between taps, which makes a tapped tempo exact on any machine; guess mode reads the tempo from the clicks Listen schedules. `@playwright/test` is pinned exactly, because each release expects its own browser build.
+- `pnpm build:play` (`tools/play/`) packs `dist/` into one HTML file that plays from disk. A file on disk can't change its address, so the build gives the app its own (`address.js`) by rewriting the bundle's reads of `window.location`; it fails if the bundle stops looking as expected.
 
 ## Native-module note
 
@@ -69,6 +70,6 @@ Ads are fully env-gated. If any `EXPO_PUBLIC_ADMOB_*` value is empty, zero ad co
 ## Setup and CI
 
 - `pnpm-workspace.yaml` denies `unrs-resolver`'s install script explicitly (`allowBuilds: false`, read by pnpm 10.33 and 11; `ignoredBuiltDependencies` kept for older pnpm 10 builds), so installs stay clean under both majors.
-- `.github/workflows/ci.yml` runs lint, `format:check`, typecheck, Jest (100% coverage) and `pnpm audit --audit-level=high`. Its `play` job exports the web build, uploads it as the `web-preview` artifact and plays it. Every `pnpm-workspace.yaml` override carries its advisory and drop condition inline.
+- `.github/workflows/ci.yml` runs lint, `format:check`, typecheck, Jest (100% coverage) and `pnpm audit --audit-level=high`. Its `play` job exports the web build, uploads it as the `web-preview` artifact, packs it into the `metroduel-play` artifact and plays both. Every `pnpm-workspace.yaml` override carries its advisory and drop condition inline.
 - Dependabot can't move a package that only our dependencies use: its run fails with `security_update_not_possible`, though a fixed version is in range. Do it by hand: `pnpm update <name> --lockfile-only --no-save --config.minimumReleaseAge=1440` (the last flag skips versions under a day old). Put no version after the name: pnpm then changes nothing and still exits 0, which is what stops Dependabot.
 - Dependabot skips the packages the Expo SDK pins, patches included (security updates still come). Pick up SDK patches by hand: `pnpm update <name>` for ones inside the pinned range, and `pnpm exec expo install --check` for ranges that moved, then `pnpm add` the versions it names. That check needs `api.expo.dev`: with `EXPO_OFFLINE=1` it compares only against the version map inside the installed `expo`, so "up to date" can miss newer patches.
