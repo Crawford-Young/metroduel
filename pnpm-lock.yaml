@@ -4024,8 +4024,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.6.0:
+    resolution: {integrity: sha512-MB+160A8MGJsG0/G+C7SGrCWEsgVwEjEREP5IVhzAQjXZjOkxAffAI3PkS7ZzWgwR3goxvSmh+AC7udl/1T0dA==}
     engines: {node: '>= 6.13.0'}
 
   node-int64@0.4.0:
@@ -5064,8 +5064,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  ua-parser-js@1.0.41:
-    resolution: {integrity: sha512-LbBDqdIC5s8iROCUjMbW1f5dJQTEFB1+KO9ogbvlb3nm9n4YHa5p4KTvFPWvh2Hs8gZMBuiB1/8+pdfe/tDPug==}
+  ua-parser-js@1.0.42:
+    resolution: {integrity: sha512-aJEnHmvqbgJ9BB5LNNApWxdALWqKVLqCJI5hYeDTO63gGhcHbS9dPcn77WoaFE6vkXTX/5P21yuM/G39p3r4Pg==}
     hasBin: true
 
   unbox-primitive@1.1.0:
@@ -6148,7 +6148,7 @@ snapshots:
       glob: 14.0.9
       lan-network: 0.2.1
       multitars: 1.0.6
-      node-forge: 1.4.4
+      node-forge: 1.6.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.5
@@ -6184,7 +6184,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.6':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.6.0
 
   '@expo/config-plugins@57.0.13(typescript@6.0.3)':
     dependencies:
@@ -8764,7 +8764,7 @@ snapshots:
       object-assign: 4.1.1
       promise: 7.3.1
       setimmediate: 1.0.5
-      ua-parser-js: 1.0.41
+      ua-parser-js: 1.0.42
     transitivePeerDependencies:
       - encoding
 
@@ -10346,7 +10346,7 @@ snapshots:
     dependencies:
       whatwg-url: 5.0.0
 
-  node-forge@1.4.4: {}
+  node-forge@1.6.0: {}
 
   node-int64@0.4.0: {}
 
@@ -11490,7 +11490,7 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  ua-parser-js@1.0.41: {}
+  ua-parser-js@1.0.42: {}
 
   unbox-primitive@1.1.0:
     dependencies:
